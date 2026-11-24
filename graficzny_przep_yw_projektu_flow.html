@@ -1,0 +1,2721 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Architektura przepływu — Non-Profit Aplikacja Randkowa (Pilotaż Poznań)</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS — LIGHT DEFAULT + DARK THEME
+       Minimalist architectural blueprint style, zero emojis
+       ========================================================================= */
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-dot: #CBD5E1;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --bg-hover: #E2E8F0;
+      --bg-phase: rgba(255, 255, 255, 0.55);
+      --bg-highway: rgba(241, 245, 249, 0.72);
+
+      --border: #CBD5E1;
+      --border-soft: #E2E8F0;
+      --border-strong: #94A3B8;
+
+      --text-primary: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #64748B;
+      --text-dim: #94A3B8;
+
+      /* Semantic path & category colors (Light) */
+      --c-default: #475569;
+      --c-default-soft: #F1F5F9;
+      --c-ideal: #059669;
+      --c-ideal-soft: #ECFDF5;
+      --c-ideal-border: #A7F3D0;
+      --c-login: #2563EB;
+      --c-login-soft: #EFF6FF;
+      --c-login-border: #BFDBFE;
+      --c-privacy: #7C3AED;
+      --c-privacy-soft: #F5F3FF;
+      --c-privacy-border: #DDD6FE;
+      --c-warn: #D97706;
+      --c-warn-soft: #FFFBEB;
+      --c-warn-border: #FDE68A;
+      --c-penalty: #DC2626;
+      --c-penalty-soft: #FEF2F2;
+      --c-penalty-border: #FECACA;
+
+      --pill-bg: #FFFFFF;
+      --pill-text: #1E293B;
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
+      --shadow-card-hover: 0 8px 24px rgba(15, 23, 42, 0.11);
+      --shadow-panel: 0 16px 40px rgba(15, 23, 42, 0.14);
+      --hud-bg: rgba(255, 255, 255, 0.94);
+    }
+
+    html[data-theme="dark"] {
+      --bg-canvas: #0B1120;
+      --bg-dot: #1E293B;
+      --bg-surface: #111827;
+      --bg-subtle: #1E293B;
+      --bg-hover: #283548;
+      --bg-phase: rgba(17, 24, 39, 0.48);
+      --bg-highway: rgba(15, 23, 42, 0.65);
+
+      --border: #2D3B50;
+      --border-soft: #1E293B;
+      --border-strong: #475569;
+
+      --text-primary: #F1F5F9;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+
+      /* Semantic path & category colors (Dark) */
+      --c-default: #94A3B8;
+      --c-default-soft: rgba(148, 163, 184, 0.12);
+      --c-ideal: #34D399;
+      --c-ideal-soft: rgba(16, 185, 129, 0.14);
+      --c-ideal-border: rgba(52, 211, 153, 0.38);
+      --c-login: #60A5FA;
+      --c-login-soft: rgba(59, 130, 246, 0.15);
+      --c-login-border: rgba(96, 165, 250, 0.4);
+      --c-privacy: #A78BFA;
+      --c-privacy-soft: rgba(139, 92, 246, 0.15);
+      --c-privacy-border: rgba(167, 139, 250, 0.4);
+      --c-warn: #FBBF24;
+      --c-warn-soft: rgba(245, 158, 11, 0.14);
+      --c-warn-border: rgba(251, 191, 36, 0.38);
+      --c-penalty: #F87171;
+      --c-penalty-soft: rgba(239, 68, 68, 0.14);
+      --c-penalty-border: rgba(248, 113, 113, 0.4);
+
+      --pill-bg: #0F172A;
+      --pill-text: #E2E8F0;
+      --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
+      --shadow-card-hover: 0 10px 28px rgba(0, 0, 0, 0.52);
+      --shadow-panel: 0 20px 48px rgba(0, 0, 0, 0.65);
+      --hud-bg: rgba(17, 24, 39, 0.94);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* =========================================================================
+       TOP HEADER & CONTROLS
+       ========================================================================= */
+    .topbar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 14px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: var(--c-ideal-soft);
+      border: 1px solid var(--c-ideal-border);
+      color: var(--c-ideal);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      margin: 0 3px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .btn.active {
+      background: var(--text-primary);
+      border-color: var(--text-primary);
+      color: var(--bg-surface);
+    }
+
+    .btn-filter[data-filter="ideal"].active {
+      background: var(--c-ideal-soft);
+      border-color: var(--c-ideal);
+      color: var(--c-ideal);
+    }
+
+    .btn-filter[data-filter="login"].active {
+      background: var(--c-login-soft);
+      border-color: var(--c-login);
+      color: var(--c-login);
+    }
+
+    .btn-filter[data-filter="privacy"].active {
+      background: var(--c-privacy-soft);
+      border-color: var(--c-privacy);
+      color: var(--c-privacy);
+    }
+
+    .btn-filter[data-filter="penalty"].active {
+      background: var(--c-penalty-soft);
+      border-color: var(--c-penalty);
+      color: var(--c-penalty);
+    }
+
+    .swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: var(--c-login-soft);
+      border-color: var(--c-login-border);
+      color: var(--c-login);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      border-color: var(--c-login);
+      background: var(--c-login-soft);
+    }
+
+    /* =========================================================================
+       CANVAS WORKSPACE
+       ========================================================================= */
+    .workspace {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(circle, var(--bg-dot) 1.15px, transparent 1.15px);
+      background-size: 24px 24px;
+    }
+
+    .viewport.grabbing {
+      cursor: grabbing;
+    }
+
+    .stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    /* Phase Bands & Highway Zones */
+    .highway-band {
+      position: absolute;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+      background: var(--bg-highway);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .highway-label {
+      position: absolute;
+      top: 7px;
+      left: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .phase-band {
+      position: absolute;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-phase);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .phase-pill {
+      position: absolute;
+      top: -12px;
+      left: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .phase-pill span {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* SVG Layers */
+    #edges-svg,
+    #labels-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    #edges-svg { z-index: 2; }
+    #nodes-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+    #labels-svg { z-index: 6; }
+
+    /* Edge Styling */
+    .edge-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 16;
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+
+    .edge-path {
+      fill: none;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: opacity 0.16s ease, stroke-width 0.16s ease;
+      pointer-events: none;
+    }
+
+    .edge-path.type-default { stroke: var(--c-default); }
+    .edge-path.type-ideal   { stroke: var(--c-ideal); }
+    .edge-path.type-login   { stroke: var(--c-login); }
+    .edge-path.type-privacy { stroke: var(--c-privacy); }
+    .edge-path.type-warn    { stroke: var(--c-warn); stroke-dasharray: 6 4; }
+    .edge-path.type-penalty { stroke: var(--c-penalty); }
+
+    .arr-default { fill: var(--c-default); }
+    .arr-ideal   { fill: var(--c-ideal); }
+    .arr-login   { fill: var(--c-login); }
+    .arr-privacy { fill: var(--c-privacy); }
+    .arr-warn    { fill: var(--c-warn); }
+    .arr-penalty { fill: var(--c-penalty); }
+
+    .edge-flow {
+      fill: none;
+      stroke-width: 2.6;
+      stroke-dasharray: 7 10;
+      stroke-linecap: round;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .edge-flow.type-default { stroke: var(--c-default); }
+    .edge-flow.type-ideal   { stroke: var(--c-ideal); }
+    .edge-flow.type-login   { stroke: var(--c-login); }
+    .edge-flow.type-privacy { stroke: var(--c-privacy); }
+    .edge-flow.type-warn    { stroke: var(--c-warn); }
+    .edge-flow.type-penalty { stroke: var(--c-penalty); }
+
+    .edge-group.dimmed .edge-path {
+      opacity: 0.14;
+    }
+
+    .edge-group.highlighted .edge-path {
+      stroke-width: 2.6;
+      opacity: 1;
+    }
+
+    .edge-group.animated .edge-flow {
+      opacity: 0.92;
+      animation: flowDash 0.9s linear infinite;
+    }
+
+    @keyframes flowDash {
+      from { stroke-dashoffset: 34; }
+      to   { stroke-dashoffset: 0; }
+    }
+
+    /* Pill Labels */
+    .edge-pill {
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.16s ease;
+    }
+
+    .edge-pill.dimmed {
+      opacity: 0.14;
+    }
+
+    .edge-pill rect {
+      fill: var(--pill-bg);
+      stroke: var(--border);
+      stroke-width: 1.1;
+      transition: stroke 0.14s ease, stroke-width 0.14s ease;
+    }
+
+    .edge-pill text {
+      fill: var(--pill-text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 500;
+      text-anchor: middle;
+      dominant-baseline: central;
+      user-select: none;
+    }
+
+    .edge-pill.highlighted rect { stroke-width: 1.65; }
+    .edge-pill.highlighted.type-default rect { stroke: var(--c-default); }
+    .edge-pill.highlighted.type-ideal rect   { stroke: var(--c-ideal); }
+    .edge-pill.highlighted.type-login rect   { stroke: var(--c-login); }
+    .edge-pill.highlighted.type-privacy rect { stroke: var(--c-privacy); }
+    .edge-pill.highlighted.type-warn rect    { stroke: var(--c-warn); }
+    .edge-pill.highlighted.type-penalty rect { stroke: var(--c-penalty); }
+    .edge-pill.highlighted text { font-weight: 700; }
+
+    /* =========================================================================
+       HTML NODE CARDS (WIDTH 244PX, FULL WRAP, ZERO OVERLAP)
+       ========================================================================= */
+    .card {
+      position: absolute;
+      width: 244px;
+      padding: 12px 14px 13px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-card);
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.16s ease;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3.5px;
+      border-radius: 0 3px 3px 0;
+      background: var(--card-accent, var(--c-default));
+    }
+
+    .card[data-accent="ideal"]   { --card-accent: var(--c-ideal); }
+    .card[data-accent="login"]   { --card-accent: var(--c-login); }
+    .card[data-accent="privacy"] { --card-accent: var(--c-privacy); }
+    .card[data-accent="warn"]    { --card-accent: var(--c-warn); }
+    .card[data-accent="penalty"] { --card-accent: var(--c-penalty); }
+    .card[data-accent="default"] { --card-accent: var(--c-default); }
+
+    .card.is-finale {
+      border-color: var(--c-ideal);
+      background: var(--c-ideal-soft);
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--card-accent);
+      box-shadow: var(--shadow-card-hover);
+      z-index: 10;
+    }
+
+    .card.selected {
+      border-color: var(--card-accent);
+      box-shadow: 0 0 0 2px var(--card-accent), var(--shadow-card-hover);
+      z-index: 12;
+    }
+
+    .card.dimmed {
+      opacity: 0.14;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .card-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--card-accent);
+      letter-spacing: 0.03em;
+    }
+
+    .card-tags {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+
+    .tag-chip.t-rodo {
+      background: var(--c-privacy-soft);
+      border-color: var(--c-privacy-border);
+      color: var(--c-privacy);
+    }
+
+    .tag-chip.t-kara {
+      background: var(--c-penalty-soft);
+      border-color: var(--c-penalty-border);
+      color: var(--c-penalty);
+    }
+
+    .tag-chip.t-etyka {
+      background: var(--c-warn-soft);
+      border-color: var(--c-warn-border);
+      color: var(--c-warn);
+    }
+
+    .tag-chip.t-auth {
+      background: var(--c-login-soft);
+      border-color: var(--c-login-border);
+      color: var(--c-login);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.32;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+      overflow-wrap: break-word;
+    }
+
+    .card-sub {
+      font-size: 11.4px;
+      line-height: 1.42;
+      color: var(--text-muted);
+      overflow-wrap: break-word;
+    }
+
+    /* =========================================================================
+       RIGHT COLLAPSIBLE INSPECTOR PANEL
+       ========================================================================= */
+    .inspector {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      bottom: 58px;
+      width: 368px;
+      max-width: calc(100vw - 24px);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-panel);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+
+    .inspector.open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .insp-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .insp-phase {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .insp-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--text-primary);
+    }
+
+    .insp-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .insp-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .insp-close:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .insp-close svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+    }
+
+    .insp-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .insp-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    .insp-text {
+      font-size: 12.8px;
+      line-height: 1.56;
+      color: var(--text-secondary);
+    }
+
+    .insp-rule {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .insp-rule.r-rodo {
+      background: var(--c-privacy-soft);
+      border-color: var(--c-privacy-border);
+    }
+
+    .insp-rule.r-etyka {
+      background: var(--c-warn-soft);
+      border-color: var(--c-warn-border);
+    }
+
+    .insp-rule.r-kara {
+      background: var(--c-penalty-soft);
+      border-color: var(--c-penalty-border);
+    }
+
+    .insp-links {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .insp-link-btn {
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .insp-link-btn:hover {
+      border-color: var(--c-login);
+      background: var(--bg-surface);
+    }
+
+    .insp-link-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .insp-link-cond {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================================
+       BOTTOM HUD: ZOOM CONTROLS + LIVE ROUTE TRACE BAR
+       ========================================================================= */
+    .bottom-hud {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .zoom-hud {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 8px;
+      background: var(--hud-bg);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+    }
+
+    .zoom-pct {
+      min-width: 44px;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .trace-bar {
+      flex: 1;
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: var(--hud-bg);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+      backdrop-filter: blur(8px);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: auto;
+    }
+
+    .trace-bar.active {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .trace-bar .sep-arrow {
+      color: var(--c-login);
+      font-weight: 700;
+      margin: 0 6px;
+    }
+
+    .trace-bar .cond-txt {
+      color: var(--c-warn);
+      font-weight: 700;
+    }
+
+    /* =========================================================================
+       MERMAID EXPORT MODAL & TOAST
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 840px;
+      max-height: 86vh;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-panel);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .modal-head h3 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .modal-hint {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .modal-textarea {
+      width: 100%;
+      height: 410px;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      resize: none;
+    }
+
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 64px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: var(--text-primary);
+      color: var(--bg-surface);
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 960px) {
+      .brand-meta { display: none; }
+      .trace-bar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- ==================== TOP BAR ==================== -->
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand">
+          <span class="brand-badge">AGPL-3.0</span>
+          <span class="brand-title">Przepływ systemu — Non-Profit Aplikacja Randkowa</span>
+          <span class="brand-meta">Pilotaż Poznań / 5 Faz / 33 Węzły / 48 Ścieżek</span>
+        </div>
+
+        <div class="btn-group">
+          <button class="btn" id="btn-theme" title="Przełącz tryb Jasny / Ciemny">
+            <svg viewBox="0 0 24 24" id="icon-theme">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+            <span id="label-theme">Tryb ciemny</span>
+          </button>
+          <button class="btn btn-primary" id="btn-mermaid">
+            <svg viewBox="0 0 24 24">
+              <polyline points="16 18 22 12 16 6" />
+              <polyline points="8 6 2 12 8 18" />
+            </svg>
+            Eksport Mermaid
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-row">
+        <div class="btn-group" id="phase-nav">
+          <button class="btn" data-phase="p1">01 Start i Auth</button>
+          <button class="btn" data-phase="p2">02 Śluza 1:1</button>
+          <button class="btn" data-phase="p3">03 Weekend i Rzut</button>
+          <button class="btn" data-phase="p4">04 Czat i Spotkanie</button>
+          <button class="btn" data-phase="p5">05 Hibernacja i +2</button>
+        </div>
+
+        <div class="btn-group" id="filter-nav">
+          <button class="btn btn-filter active" data-filter="all">Wszystko</button>
+          <button class="btn btn-filter" data-filter="ideal">
+            <span class="swatch" style="background: var(--c-ideal);"></span>Ścieżka idealna
+          </button>
+          <button class="btn btn-filter" data-filter="login">
+            <span class="swatch" style="background: var(--c-login);"></span>Logowanie i powroty
+          </button>
+          <button class="btn btn-filter" data-filter="privacy">
+            <span class="swatch" style="background: var(--c-privacy);"></span>Ochrona RODO
+          </button>
+          <button class="btn btn-filter" data-filter="penalty">
+            <span class="swatch" style="background: var(--c-penalty);"></span>Kary i bezpieczniki
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== INTERACTIVE WORKSPACE ==================== -->
+    <main class="workspace">
+      <div class="viewport" id="viewport">
+        <div class="stage" id="stage">
+          <!-- Zones populated dynamically after measuring real card heights -->
+          <div id="zones-layer"></div>
+
+          <!-- Layer 1: Orthogonal Manhattan SVG Paths -->
+          <svg id="edges-svg" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr-default" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1.4 L 9.4 5 L 0 8.6 L 2.2 5 z" class="arr-default" />
+              </marker>
+              <marker id="arr-ideal" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1.4 L 9.4 5 L 0 8.6 L 2.2 5 z" class="arr-ideal" />
+              </marker>
+              <marker id="arr-login" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1.4 L 9.4 5 L 0 8.6 L 2.2 5 z" class="arr-login" />
+              </marker>
+              <marker id="arr-privacy" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1.4 L 9.4 5 L 0 8.6 L 2.2 5 z" class="arr-privacy" />
+              </marker>
+              <marker id="arr-warn" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1.4 L 9.4 5 L 0 8.6 L 2.2 5 z" class="arr-warn" />
+              </marker>
+              <marker id="arr-penalty" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1.4 L 9.4 5 L 0 8.6 L 2.2 5 z" class="arr-penalty" />
+              </marker>
+            </defs>
+            <g id="edges-group"></g>
+          </svg>
+
+          <!-- Layer 2: HTML Node Cards -->
+          <div id="nodes-layer"></div>
+
+          <!-- Layer 3: Collision-Free Pill Labels -->
+          <svg id="labels-svg" xmlns="http://www.w3.org/2000/svg">
+            <g id="labels-group"></g>
+          </svg>
+        </div>
+
+        <!-- Bottom HUD -->
+        <div class="bottom-hud">
+          <div class="zoom-hud">
+            <button class="btn" id="btn-zoom-out" title="Oddal">
+              <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            </button>
+            <span class="zoom-pct" id="zoom-pct">85%</span>
+            <button class="btn" id="btn-zoom-in" title="Przybliż">
+              <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            </button>
+            <div class="divider"></div>
+            <button class="btn" id="btn-fit">Dopasuj widok</button>
+            <button class="btn" id="btn-reset-100">100%</button>
+          </div>
+
+          <div class="trace-bar" id="trace-bar">
+            Najedź na dowolną kartę lub ścieżkę, aby wyizolować połączenia. Kliknij kartę, aby otworzyć Inspektor.
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Right Inspector -->
+      <aside class="inspector" id="inspector" aria-label="Inspektor węzła">
+        <div class="insp-head">
+          <div>
+            <div class="insp-phase" id="insp-phase">FAZA 01</div>
+            <h2 class="insp-title" id="insp-title">Tytuł węzła</h2>
+            <div class="insp-sub" id="insp-sub">Podtytuł</div>
+          </div>
+          <button class="insp-close" id="insp-close" title="Zamknij (Esc)">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+          </button>
+        </div>
+        <div class="insp-body" id="insp-body"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Mermaid Export Modal -->
+  <div class="modal-backdrop" id="mermaid-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Eksport Mermaid (flowchart LR — gotowy do FLOW.md)</h3>
+        <button class="btn" id="btn-close-modal">Zamknij</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-hint">
+          Kompletny kod odwzorowujący wszystkie 5 faz, 33 węzły i 48 ścieżek bez emotikonów. Wklej w blok kodu <code>```mermaid</code> na GitHubie.
+        </p>
+        <textarea class="modal-textarea" id="mermaid-code" readonly></textarea>
+        <div class="modal-foot">
+          <button class="btn btn-primary" id="btn-copy-mermaid">Kopiuj kod</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Skopiowano kod Mermaid do schowka</div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURACJA GEOMETRII SIATKI (SZEROKIE KORYTARZE I DUŻE ODSTĘPY)
+    // =========================================================================
+    const CARD_WIDTH = 244;
+    const COL_STEP = 390;      // >= 360px -> daje 146px czystego korytarza pionowego między kolumnami
+    const PHASE_GAP = 64;      // Dodatkowy odstęp między fazami -> 210px między fazami
+    const ROW_STEP = 236;      // >= 220px -> pełny komfort na wieloliniowe karty i kapsułki etykiet
+    const TOP_BASE_Y = 328;    // Miejsce na 4 górne autostrady (y = 264, 216, 168, 120) i nagłówki faz
+    const HIGHWAY_STEP = 48;   // Dokładnie 48px odstępu między równoległymi autostradami
+
+    // Mapowanie logicznych kolumn (1..20) na współrzędne X z dodatkowymi przerwami między fazami
+    // Uwaga: Faza 03 zajmuje kolumny 8..12 (N_NEUTRAL_CLOSE w kol. 12), Faza 04 kolumny 13..16, Faza 05 kolumny 17..20,
+    // dzięki czemu ramki faz nigdy się ze sobą nie nakładają.
+    const PHASE_COL_RANGE = {
+      p1: { label: "01 Start, Rejestracja i Logowanie", start: 1, end: 5 },
+      p2: { label: "02 Śluza 1:1 i Przedpokój",         start: 6, end: 7 },
+      p3: { label: "03 Rytm Weekendu i Niedzielny Rzut", start: 8, end: 12 },
+      p4: { label: "04 Czat (2 Stany), Spotkanie i Spór", start: 13, end: 16 },
+      p5: { label: "05 Pożegnanie, Hibernacja i +2",     start: 17, end: 20 }
+    };
+
+    function getColX(col) {
+      let phaseBreaks = 0;
+      if (col >= 6) phaseBreaks = 1;
+      if (col >= 8) phaseBreaks = 2;
+      if (col >= 13) phaseBreaks = 3;
+      if (col >= 17) phaseBreaks = 4;
+      return 96 + (col - 1) * COL_STEP + phaseBreaks * PHASE_GAP;
+    }
+
+    function getRowY(row) {
+      return Math.round(TOP_BASE_Y + row * ROW_STEP);
+    }
+
+    // =========================================================================
+    // 2. KOMPLETNA DEFINICJA WSZYSTKICH 33 WĘZŁÓW (5 FAZ)
+    // =========================================================================
+    const NODES = [
+      // --- FAZA 01: START, REJESTRACJA I LOGOWANIE (Kol 1-5) ---
+      {
+        id: "N_START", code: "01.1", phase: "p1", col: 1, row: 1, accent: "ideal",
+        title: "Ekran startowy i Manifest",
+        subtitle: "Licznik utraconych kont / pilotaż 300 osób",
+        tags: [],
+        desc: "Dwa równorzędne przyciski na ekranie głównym: \"Mam kod zaproszenia\" (nowe konto) oraz \"Już mam konto\" (powrót). Zero reklam, zero abonamentów, otwarty kod na licencji AGPL-3.0.",
+        rule: null,
+        filters: ["ideal", "login"]
+      },
+      {
+        id: "N_INVITE", code: "01.2", phase: "p1", col: 2, row: 0, accent: "ideal",
+        title: "Kod zaproszenia",
+        subtitle: "Bramka anty-bot i Web of Trust",
+        tags: [],
+        desc: "Sprawdzenie ważności kodu PRZED wysłaniem SMS (chroni portfel projektu przed SMS pumpingiem). Kod jest rezerwowany i zużywany atomowo dopiero po pełnej weryfikacji OTP.",
+        rule: { type: "etyka", title: "Bezpiecznik kosztowy", text: "Brak ważnego zaproszenia blokuje dostęp do bramki SMS. Literówka w numerze nie marnuje zaproszenia przed zatwierdzeniem OTP." },
+        filters: ["ideal", "penalty"]
+      },
+      {
+        id: "N_LOGIN_CHOICE", code: "01.3", phase: "p1", col: 2, row: 2, accent: "login",
+        title: "Już mam konto (Logowanie)",
+        subtitle: "Powrót zarejestrowanego użytkownika",
+        tags: ["AUTH"],
+        desc: "Dwie ścieżki powrotu dla istniejących użytkowników: ten sam telefon (Passkey za 0 zł) albo nowy telefon (odzyskiwanie numerem +48 w pamięci RAM bez przechowywania numeru w bazie).",
+        rule: null,
+        filters: ["login"]
+      },
+      {
+        id: "N_SMS_HMAC", code: "01.4", phase: "p1", col: 3, row: 0, accent: "privacy",
+        title: "Numer +48 -> HMAC w RAM + OTP",
+        subtitle: "Zero surowych numerów w bazie (RODO)",
+        tags: ["RODO"],
+        desc: "RegEx polskich sieci komórkowych +48 (wyklucza VoIP). Serwer liczy w locie HMAC-SHA256(numer, PEPPER) w RAM, sprawdza brak duplikatu i bana, wysyła 6-cyfrowy kod OTP (Redis: 5 min, maks. 3 próby) i natychmiast kasuje surowy numer z pamięci.",
+        rule: { type: "rodo", title: "Minimalizacja danych RODO", text: "W bazie zapisywany jest wyłącznie ślepy skrót phoneHash. Tajny klucz PEPPER leży poza bazą, blokując ataki słownikowe przy ewentualnym wycieku." },
+        filters: ["ideal", "privacy", "penalty"]
+      },
+      {
+        id: "N_PASSKEY_LOGIN", code: "01.5", phase: "p1", col: 3, row: 1.8, accent: "login",
+        title: "Logowanie Passkey (WebAuthn)",
+        subtitle: "Ten sam telefon: odcisk / twarz (0 zł)",
+        tags: ["AUTH"],
+        desc: "Lokalne uwierzytelnienie biometrią urządzenia bez wysyłania płatnego SMS-a i bez zapamiętywania haseł.",
+        rule: null,
+        filters: ["login"]
+      },
+      {
+        id: "N_RECOVERY_SMS", code: "01.6", phase: "p1", col: 3, row: 2.8, accent: "privacy",
+        title: "Nowy telefon (Odzyskanie SMS)",
+        subtitle: "HMAC w RAM rozpoznaje stare konto",
+        tags: ["RODO", "AUTH"],
+        desc: "Wpisanie numeru +48 -> przeliczenie HMAC-SHA256(numer, PEPPER) w RAM dopasowuje zapisany phoneHash -> 1 awaryjny SMS OTP -> podpięcie nowego Passkey i natychmiastowe usunięcie numeru z RAM.",
+        rule: { type: "rodo", title: "Odzyskiwanie bez bazy numerów", text: "Mimo że serwer nie zna numerów użytkowników, identyczny wynik HMAC z tego samego numeru bezpiecznie odnajduje właściwe konto." },
+        filters: ["login", "privacy"]
+      },
+      {
+        id: "N_SETUP_CONSENT", code: "01.7", phase: "p1", col: 4, row: 0, accent: "privacy",
+        title: "Passkey i 3 ludzkie zgody",
+        subtitle: "Atomowe utworzenie konta + RODO",
+        tags: ["RODO"],
+        desc: "Zużycie kodu zaproszenia i zapis konta w jednej transakcji bazodanowej. Podpięcie Passkey oraz 3 wyraźne zgody: 18+, akceptacja zasad (w tym 14 dni zamrożenia), osobna zgoda RODO na przetwarzanie preferowanej płci wyłącznie do dopasowań.",
+        rule: { type: "rodo", title: "Art. 9 RODO — Preferowana płeć", text: "Osobny, dobrowolny checkbox na przetwarzanie informacji o poszukiwanej płci wyłącznie w celu kojarzenia par." },
+        filters: ["ideal", "privacy"]
+      },
+      {
+        id: "N_ACCOUNT_STATE", code: "01.8", phase: "p1", col: 4, row: 2.2, accent: "login",
+        title: "Router stanu konta",
+        subtitle: "Weryfikacja statusu po zalogowaniu",
+        tags: ["AUTH"],
+        desc: "System sprawdza aktualny stan powracającego konta: czy ma bana/zamrożenie, czy jest w 30-dniowej hibernacji, w kolejce w śluzie, czy w aktywnej sali lub otwartym czacie.",
+        rule: null,
+        filters: ["login", "penalty"]
+      },
+      {
+        id: "N_PROFILE", code: "01.9", phase: "p1", col: 5, row: 0, accent: "privacy",
+        title: "Profil anty-iluzoryczny",
+        subtitle: "Kamera WebRTC + 20s głosu + filtry",
+        tags: ["RODO"],
+        desc: "Jedno surowe zdjęcie z przedniej kamery (bez wgrywania z galerii, serwer ściera metadane EXIF/GPS, zero biometrii twarzy), 20-sekundowa notatka głosowa z podpowiedziami, twarde filtry życiowe w tle (dzieci, palenie, cel, wiek, km) oraz miękkie tagi.",
+        rule: { type: "rodo", title: "Zero biometrii twarzy i EXIF", text: "Brak skanowania wektorów twarzy (art. 9 RODO). Zdjęcie służy wyłącznie ludziom, a moduł sharp zdziera z niego ukryty GPS." },
+        filters: ["ideal", "privacy"]
+      },
+      {
+        id: "N_ABORT_HIB", code: "01.10", phase: "p1", col: 5, row: 1.8, accent: "warn",
+        title: "Przerwanie 30-dniowej hibernacji",
+        subtitle: "Anulowanie planowanego +2 na liczniku",
+        tags: ["ETYKA"],
+        desc: "Zalogowanie się którejkolwiek osoby z pary w trakcie 30 dni natychmiast przerywa hibernację, anuluje podbicie globalnego licznika i przywraca konto do aktywnej sali (ochrona przed efektem bumerangu).",
+        rule: { type: "etyka", title: "Uczciwość licznika", text: "Zabezpiecza globalny licznik przed chwilowym entuzjazmem po jednej kawie — powrót przed upływem 30 dni automatycznie cofa zaplanowane +2." },
+        filters: ["login", "penalty"]
+      },
+      {
+        id: "N_BLOCKED_FROZEN", code: "01.11", phase: "p1", col: 5, row: 2.9, accent: "penalty",
+        title: "Konto zablokowane / Zamrożone",
+        subtitle: "Ban stały lub licznik kary 14 dni",
+        tags: ["KARA"],
+        desc: "Ekran informujący o stałym banie (zablokowany phoneHash bez możliwości założenia drugiego konta) albo pokazujący dokładny czas pozostały do końca 14-dniowego zamrożenia za wystawienie na spotkaniu.",
+        rule: { type: "kara", title: "Blokada multikont", text: "Ponieważ polskie karty SIM są rejestrowane, blokada na phoneHash skutecznie zatrzymuje powrót zbanowanego konta." },
+        filters: ["login", "penalty"]
+      },
+
+      // --- FAZA 02: ŚLUZA 1:1 I PRZEDPOKÓJ (Kol 6-7) ---
+      {
+        id: "N_AIRLOCK_CHECK", code: "02.1", phase: "p2", col: 6, row: 0.8, accent: "ideal",
+        title: "Śluza proporcji 1:1 (max 55:45)",
+        subtitle: "Liczy tylko aktywnych z ost. 2 rzutów",
+        tags: [],
+        desc: "Zawór proporcji płci pilnujący równowagi w mieście. Osoby szukające tej samej płci omijają śluzę M/K i wchodzą bezpośrednio do aktywnej sali.",
+        rule: { type: "etyka", title: "Łatka #5 — Aktywna pula", text: "Śluza liczy WYŁĄCZNIE konta aktywne w ostatnich 2 niedzielach — pauzujące lub uśpione profile nie zatykają kolejki dla nowych." },
+        filters: ["ideal", "penalty"]
+      },
+      {
+        id: "N_ACTIVE_POOL", code: "02.2", phase: "p2", col: 7, row: 0, accent: "ideal",
+        title: "Aktywna sala (Błoga cisza)",
+        subtitle: "Zero swipowania, odliczanie do rzutu",
+        tags: [],
+        desc: "Ekran spokoju w dni robocze: odliczanie do niedzieli, edycja filtrów, wgląd w kody zaproszeń oraz dostęp do aktywnych rozmów (maks. 2 wątki naraz).",
+        rule: null,
+        filters: ["ideal", "login"]
+      },
+      {
+        id: "N_WAITLIST", code: "02.3", phase: "p2", col: 7, row: 1.8, accent: "warn",
+        title: "Przedpokój (Poczekalnia)",
+        subtitle: "Jawny licznik + priorytet pod prąd",
+        tags: [],
+        desc: "Przejrzysta informacja o realnych proporcjach w mieście i dokładnym miejscu w kolejce FIFO. Zawiera 3 kody zaproszeń.",
+        rule: { type: "etyka", title: "Łatka #6 — Ochrona zaproszeń", text: "Zaproszenie osoby z grupy deficytowej daje priorytet wejścia DOPIERO po dokończeniu jej profilu i udziale w 1. niedzielnym rzucie (blokuje przekręt na zajętą znajomą)." },
+        filters: ["login", "penalty"]
+      },
+
+      // --- FAZA 03: RYTM WEEKENDU I NIEDZIELNY RZUT (Kol 8-12) ---
+      {
+        id: "N_CHECKIN", code: "03.1", phase: "p3", col: 8, row: 0, accent: "ideal",
+        title: "Okno check-inu (Pt 18:00 – Nd 12:00)",
+        subtitle: "Gotowość na tydzień + limit < 2 wątków",
+        tags: [],
+        desc: "Jedno kliknięcie: \"Tak, wchodzę\" lub \"Pauza\". Warunek wejścia do losowania: mniej niż 2 aktywne wątki i brak zamrożenia konta.",
+        rule: { type: "etyka", title: "Łatka #1 — Okno zamiast punktu", text: "Szerokie okno od piątku do niedzieli 12:00 eliminuje fałszywe alarmy filtrów z soboty o 19:01 na niepełnej sali." },
+        filters: ["ideal", "penalty"]
+      },
+      {
+        id: "N_PAUSE", code: "03.2", phase: "p3", col: 8, row: 1.8, accent: "warn",
+        title: "Pauza na ten tydzień",
+        subtitle: "Konto śpi bez straty miejsca",
+        tags: [],
+        desc: "Wyklucza parowanie osób chorych, na wyjeździe lub przeciążonych pracą. Po 2 tygodniach pauzy konto przestaje zajmować slot proporcji w śluzie, ale po powrocie wchodzi bez kolejki.",
+        rule: null,
+        filters: ["penalty"]
+      },
+      {
+        id: "N_DIAGNOSTICS", code: "03.3", phase: "p3", col: 9, row: 0, accent: "ideal",
+        title: "Diagnostyka filtrów (Nd 12:00)",
+        subtitle: "Skan po zamknięciu listy (7h zapasu)",
+        tags: ["ETYKA"],
+        desc: "Próbny skan całej gotowej sali w niedzielę w południe. Jeśli pula kompatybilnych osób jest zbyt mała, użytkownik dostaje ostrzeżenie z 7-godzinnym zapasem na korektę przed rzutem.",
+        rule: { type: "etyka", title: "Zasada etyczna — Szacunek dla granic", text: "Diagnostyce wolno sugerować TYLKO poszerzenie wieku lub kilometrów — NIGDY zmiany twardych wartości życiowych (dzieci, palenie, cel relacji)." },
+        filters: ["ideal", "penalty"]
+      },
+      {
+        id: "N_SUNDAY_DROP", code: "03.4", phase: "p3", col: 10, row: 0, accent: "ideal",
+        title: "Niedzielny Rzut Główny (Nd 19:00)",
+        subtitle: "Graf kompatybilności + MRV + Priorytet #1",
+        tags: [],
+        desc: "Otwartoźródłowy silnik (AGPL-3.0). Buduje graf dwustronnej zgodności twardych filtrów. Najpierw paruje osoby z Priorytetem #1 (Złota Opaska), potem osoby z najmniejszą liczbą opcji (heurystyka MRV). Rozdaje 1 mocną parę.",
+        rule: null,
+        filters: ["ideal"]
+      },
+      {
+        id: "N_DECISION_WINDOW", code: "03.5", phase: "p3", col: 11, row: 0, accent: "ideal",
+        title: "Okno decyzyjne 48h (Nd 19:00 – Wt 19:00)",
+        subtitle: "Uczciwe dla pracy zmianowej",
+        tags: ["ETYKA"],
+        desc: "Spokojne odsłuchanie 20s głosu i obejrzenie surowego zdjęcia. Dwie opcje: \"Otwórz rozmowę\" lub \"Nie tym razem\".",
+        rule: { type: "etyka", title: "Ochrona godności i równe szanse", text: "Pełne 48 godzin nie dyskryminuje osób pracujących zmianowo. Odmowy nie są wysyłane natychmiast po 2 minutach, tylko wstrzymywane do końca okna." },
+        filters: ["ideal", "penalty"]
+      },
+      {
+        id: "N_UNMATCHED", code: "03.6", phase: "p3", col: 11, row: 1.8, accent: "warn",
+        title: "Brak pary w tym rzucie",
+        subtitle: "Złota Opaska: Priorytet #1 za tydzień",
+        tags: ["ETYKA"],
+        desc: "Zamiast stygmatu \"ławki rezerwowych\" w poniedziałek, osoba bez pary dostaje gwarantowany Priorytet #1 na następną niedzielę oraz uczciwą informację, ile osób w bazie odblokuje korekta wieku/km.",
+        rule: { type: "etyka", title: "Brak drugiej ligi", text: "Rezygnacja z poniedziałkowej dogrywki usuwa poczucie bycia planem B i eliminuje puste obietnice o rzekomo wolnych osobach po 19:00." },
+        filters: ["penalty"]
+      },
+      {
+        id: "N_NEUTRAL_CLOSE", code: "03.7", phase: "p3", col: 12, row: 1.8, accent: "warn",
+        title: "Zbiorcze neutralne zamknięcie (Wt 19:00)",
+        subtitle: "Brak upokarzającego odrzucenia",
+        tags: ["ETYKA"],
+        desc: "Gdy brak obustronnego \"Tak\", para wygasa neutralnym komunikatem. Osoba, która kliknęła \"Tak\" i nie dostała wzajemności, otrzymuje Priorytet #1 na kolejną niedzielę.",
+        rule: { type: "etyka", title: "Łatka #2 — Koniec czyśćca", text: "Sztywny koniec okna eliminuje wiszenie w próżni. 2 razy z rzędu brak reakcji po potwierdzonym check-inie włącza automatyczną pauzę na kolejny tydzień." },
+        filters: ["penalty"]
+      },
+
+      // --- FAZA 04: CZAT (2 STANY), SPOTKANIE I SPÓR (Kol 13-16) ---
+      {
+        id: "N_CHAT_PLAN", code: "04.1", phase: "p4", col: 13, row: 0, accent: "ideal",
+        title: "Czat — Stan 1: Ustalamy",
+        subtitle: "Max 2 wątki | 48h ciszy | sufit 7 dni",
+        tags: [],
+        desc: "Minimalistyczny czat służący do umówienia realnej kawy. 48 godzin ciszy zamyka wątek, a twardy limit 7 dni ucina sztuczny ping-pong bez chęci spotkania. Zawsze dostępny przycisk \"Zakończ z klasą\".",
+        rule: { type: "etyka", title: "Łatka #3 — Dwa stany rozmowy", text: "Rozdzielenie na stan Ustalamy i Umówieni chroni przed niekończącym się pisaniem, a jednocześnie nie kasuje czatu po ustaleniu terminu." },
+        filters: ["ideal", "penalty"]
+      },
+      {
+        id: "N_CHAT_BOOKED", code: "04.2", phase: "p4", col: 14, row: 0, accent: "ideal",
+        title: "Czat — Stan 2: Umówieni",
+        subtitle: "Timer 48h spauzowany | darmowe odwołanie",
+        tags: [],
+        desc: "Po zatwierdzeniu daty i przybliżonej okolicy na mapie zegar 48h ciszy pauzuje się aż do dnia spotkania. Na górze zawsze widoczny przycisk \"Odwołaj / przełóż\" (bez kar do 3h przed spotkaniem).",
+        rule: null,
+        filters: ["ideal"]
+      },
+      {
+        id: "N_CHAT_END", code: "04.3", phase: "p4", col: 14, row: 1.8, accent: "default",
+        title: "Zamknięcie wątku",
+        subtitle: "Zwolnienie miejsca w limicie 2 rozmów",
+        tags: [],
+        desc: "Wątek kończy się po kliknięciu \"Zakończ z klasą\", upływie 48h ciszy / 7 dni w Stanie 1, darmowym odwołaniu spotkania (>= 3h przed) lub nierozstrzygniętym sporze bez kary.",
+        rule: null,
+        filters: ["penalty"]
+      },
+      {
+        id: "N_MEETING", code: "04.4", phase: "p4", col: 15, row: 0, accent: "ideal",
+        title: "Spotkanie na żywo",
+        subtitle: "BLE / rotujący PIN | ZERO przymusowego timera",
+        tags: ["ETYKA"],
+        desc: "Powitanie przez zbliżenie BLE lub 4-cyfrowy kod/QR przy stoliku (odhacza obecność bez śledzenia kawiarni). Zero narzuconego czasu wysiedzenia.",
+        rule: { type: "etyka", title: "Bezpieczeństwo fizyczne", text: "Brak przymusowego timera i brak kar za wczesne wyjście — każdy ma pełne prawo wstać od stolika po 3 minutach, jeśli czuje się niekomfortowo." },
+        filters: ["ideal", "privacy", "penalty"]
+      },
+      {
+        id: "N_DISPUTE_GPS", code: "04.5", phase: "p4", col: 15, row: 1.8, accent: "privacy",
+        title: "Protokół sporu (Nieobecność)",
+        subtitle: "2 lokalne testy GPS (150m, odstęp 10 min)",
+        tags: ["RODO", "KARA"],
+        desc: "Przycisk aktywny +10 min po umówionej godzinie. Telefon lokalnie sprawdza promień 150m od punktu dwukrotnie w odstępie 10 minut. Na serwer leci WYŁĄCZNIE zaszyfrowany bit: dotarł (prawda/fałsz).",
+        rule: { type: "rodo", title: "Łatka #4 — Zero śledzenia i brak przejazdu tramwajem", text: "Dwa lokalne sprawdzenia w odstępie 10 min blokują oszustwo w locie, a serwer nigdy nie poznaje historii lokalizacji ani dokładnych współrzędnych." },
+        filters: ["privacy", "penalty"]
+      },
+      {
+        id: "N_FEEDBACK", code: "04.6", phase: "p4", col: 16, row: 0, accent: "ideal",
+        title: "Prywatny feedback po kawie",
+        subtitle: "Zero publicznych gwiazdek z Ubera",
+        tags: ["ETYKA"],
+        desc: "Prywatny sygnał wyłącznie dla silnika (spójność profilu z rzeczywistością) oraz opcja wymiany kontaktu. 4 zgłoszenia z rzędu o nieaktualnym zdjęciu wywołują cichą prośbę o nową fotkę bez publicznego piętnowania.",
+        rule: null,
+        filters: ["ideal"]
+      },
+      {
+        id: "N_FREEZE_14", code: "04.7", phase: "p4", col: 16, row: 1.8, accent: "penalty",
+        title: "Zamrożenie konta na 14 dni",
+        subtitle: "Walutą jest czas, nie kaucja",
+        tags: ["KARA"],
+        desc: "Gdy A=dotarł (prawda), a B=nie dotarł (fałsz) bez odwołania min. 3h przed, B dostaje 14 dni przerwy (nie do obejścia przez brak multikont). Gdy oboje mają fałsz -> brak kary.",
+        rule: { type: "kara", title: "Bezgotówkowa odpowiedzialność", text: "Czas zamrożenia jedynego zweryfikowanego konta zastępuje kaucję pieniężną i zniechęca do wystawiania ludzi." },
+        filters: ["penalty"]
+      },
+
+      // --- FAZA 05: POŻEGNANIE, HIBERNACJA I LICZNIK +2 (Kol 17-20) ---
+      {
+        id: "N_EXIT_CHOICE", code: "05.1", phase: "p5", col: 17, row: 0, accent: "ideal",
+        title: "Usunięcie konta — wybór",
+        subtitle: "Samodzielne wyjście vs Wychodzimy razem",
+        tags: [],
+        desc: "Użytkownik w dowolnym momencie może usunąć konto jednym kliknięciem. Wybiera, czy odchodzi sam, czy wychodzi razem ze sparowaną tutaj osobą.",
+        rule: null,
+        filters: ["ideal"]
+      },
+      {
+        id: "N_PARTNER_CONFIRM", code: "05.2", phase: "p5", col: 18, row: 0, accent: "ideal",
+        title: "Potwierdzenie drugiej strony (7 dni)",
+        subtitle: "Podwójny uścisk dłoni do licznika",
+        tags: [],
+        desc: "Druga osoba ze sparowanego wątku dostaje prywatne pytanie o potwierdzenie wspólnego wyjścia. Brak zgody w 7 dni kończy się zwykłym usunięciem pierwszego konta bez +2.",
+        rule: { type: "etyka", title: "Łatka #7 — Ochrona statystyki", text: "Jednostronne kliknięcie nigdy nie uruchamia hibernacji pary ani nie podbija globalnego licznika." },
+        filters: ["ideal", "penalty"]
+      },
+      {
+        id: "N_SOLO_DELETE", code: "05.3", phase: "p5", col: 18, row: 1.8, accent: "privacy",
+        title: "Zwykłe usunięcie konta",
+        subtitle: "Kasowanie danych, licznik bez zmian",
+        tags: ["RODO"],
+        desc: "Pełne usunięcie zdjęcia, głosu i profilu zgodnie z RODO. Globalny licznik utraconych kont pozostaje bez zmian.",
+        rule: { type: "rodo", title: "Prawo do bycia zapomnianym", text: "Natychmiastowe i trwałe wyczyszczenie danych profilowych bez wpływu na publiczne statystyki." },
+        filters: ["privacy"]
+      },
+      {
+        id: "N_HIBERNATION", code: "05.4", phase: "p5", col: 19, row: 0, accent: "privacy",
+        title: "30-dniowa hibernacja pary",
+        subtitle: "Weryfikacja przed efektem bumerangu",
+        tags: ["RODO"],
+        desc: "Oba konta znikają z aktywnej puli na 30 dni. Jeśli którekolwiek z nich zaloguje się ponownie przed upływem 30 dni, hibernacja zostaje przerwana (przejście do ścieżki logowania).",
+        rule: { type: "rodo", title: "Filtr entuzjazmu + retencja", text: "30 dni potwierdza trwałość wyjścia, po czym dane są automatycznie i nieodwracalnie kasowane." },
+        filters: ["ideal", "login", "privacy", "penalty"]
+      },
+      {
+        id: "N_COUNTER_PLUS2", code: "05.5", phase: "p5", col: 20, row: 0, accent: "ideal", isFinale: true,
+        title: "Globalny Licznik +2",
+        subtitle: "Trwałe usunięcie + sukces aplikacji",
+        tags: [],
+        desc: "Po 30 dniach bez powrotu dane są trwale kasowane, a publiczny licznik \"Stracone konta\" na ekranie startowym rośnie o +2. Po etapie pilotażu (stowarzyszenie zwykłe): opcjonalna dobrowolna kawa na serwery.",
+        rule: { type: "etyka", title: "Odwrócona metryka sukcesu", text: "Aplikacja wygrywa wtedy, gdy traci użytkowników. W pilotażu 0 zł przychodu (brak skarbonki dla osoby prywatnej)." },
+        filters: ["ideal"]
+      }
+    ];
+
+    // =========================================================================
+    // 3. KOMPLETNA DEFINICJA WSZYSTKICH 48 KRAWĘDZI (SPÓJNE Z SPECYFIKACJĄ)
+    //    Każdy typ routingu i korytarz dobrany tak, by ZERO linii przecinało karty
+    //    i ZERO linii zlewało się ze sobą.
+    // =========================================================================
+    const EDGES = [
+      // --- FAZA 01 ---
+      { id: "e01", from: "N_START", to: "N_INVITE", label: "Mam kod zaproszenia", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c1-2", filters: ["ideal"] },
+      { id: "e02", from: "N_START", to: "N_LOGIN_CHOICE", label: "Już mam konto", type: "login", route: "lr", fromSide: "right", toSide: "left", corr: "c1-2", filters: ["login"] },
+      { id: "e03", from: "N_INVITE", to: "N_SMS_HMAC", label: "Kod ważny (rezerwacja)", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c2-3", filters: ["ideal", "penalty"] },
+      { id: "e04", from: "N_SMS_HMAC", to: "N_SETUP_CONSENT", label: "OTP ok / brak duplikatu", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c3-4", filters: ["ideal", "privacy"] },
+      // Specjalny czysty tor między wierszem 0 a wierszem 1.8, aby ominąć karty w Kol 4:
+      { id: "e05", from: "N_SMS_HMAC", to: "N_BLOCKED_FROZEN", label: "phoneHash zbanowany", type: "penalty", route: "gutter-drop", fromSide: "bottom", toSide: "left", gutterY: 590, corr: "c4-5", filters: ["penalty", "privacy"], labelSeg: 1, labelT: 0.48 },
+      { id: "e06", from: "N_SETUP_CONSENT", to: "N_PROFILE", label: "Konto + Passkey gotowe", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c4-5", filters: ["ideal", "privacy"] },
+      { id: "e07", from: "N_PROFILE", to: "N_AIRLOCK_CHECK", label: "Profil gotowy", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c5-6", filters: ["ideal", "privacy"] },
+      { id: "e08", from: "N_LOGIN_CHOICE", to: "N_PASSKEY_LOGIN", label: "Ten sam telefon", type: "login", route: "lr", fromSide: "right", toSide: "left", corr: "c2-3", filters: ["login"] },
+      { id: "e09", from: "N_LOGIN_CHOICE", to: "N_RECOVERY_SMS", label: "Nowy telefon", type: "login", route: "lr", fromSide: "right", toSide: "left", corr: "c2-3", filters: ["login", "privacy"] },
+      { id: "e10", from: "N_PASSKEY_LOGIN", to: "N_ACCOUNT_STATE", label: "Passkey poprawny", type: "login", route: "lr", fromSide: "right", toSide: "left", corr: "c3-4", filters: ["login"] },
+      { id: "e11", from: "N_RECOVERY_SMS", to: "N_ACCOUNT_STATE", label: "HMAC + OTP ok", type: "login", route: "lr", fromSide: "right", toSide: "left", corr: "c3-4", filters: ["login", "privacy"] },
+      { id: "e12", from: "N_ACCOUNT_STATE", to: "N_ABORT_HIB", label: "W trakcie hibernacji 30d", type: "warn", route: "lr", fromSide: "right", toSide: "left", corr: "c4-5", filters: ["login", "penalty"] },
+      { id: "e13", from: "N_ACCOUNT_STATE", to: "N_BLOCKED_FROZEN", label: "Ban lub kara 14 dni", type: "penalty", route: "lr", fromSide: "right", toSide: "left", corr: "c4-5", filters: ["login", "penalty"] },
+      { id: "e14", from: "N_ACCOUNT_STATE", to: "N_WAITLIST", label: "W kolejce śluzy", type: "login", route: "bottom-direct", lane: "bottom-1", fromSide: "bottom", toSide: "bottom", filters: ["login"], labelSeg: 1, labelT: 0.5 },
+      { id: "e15", from: "N_ACCOUNT_STATE", to: "N_ACTIVE_POOL", label: "Aktywne konto / Czat", type: "login", route: "climb-top", lane: "top-1", fromSide: "right", toSide: "top", climbCorr: "c4-5", topSlotOrder: 1, filters: ["login"], labelSeg: 2, labelT: 0.45 },
+      { id: "e16", from: "N_ABORT_HIB", to: "N_ACTIVE_POOL", label: "Anulowano +2 -> powrót", type: "warn", route: "climb-top", lane: "top-2", fromSide: "right", toSide: "top", climbCorr: "c5-6", topSlotOrder: 2, filters: ["login", "penalty"], labelSeg: 2, labelT: 0.52 },
+
+      // --- FAZA 02 ---
+      { id: "e17", from: "N_AIRLOCK_CHECK", to: "N_ACTIVE_POOL", label: "Proporcja ok (<= 55:45)", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c6-7", filters: ["ideal", "penalty"] },
+      { id: "e18", from: "N_AIRLOCK_CHECK", to: "N_WAITLIST", label: "Nadwyżka -> kolejka", type: "warn", route: "lr", fromSide: "right", toSide: "left", corr: "c6-7", filters: ["penalty"] },
+      { id: "e19", from: "N_WAITLIST", to: "N_ACTIVE_POOL", label: "Wyrównanie / zaproszenie aktywne", type: "ideal", route: "tb", fromSide: "top", toSide: "bottom", filters: ["ideal", "login"] },
+
+      // --- FAZA 03 ---
+      { id: "e20", from: "N_ACTIVE_POOL", to: "N_CHECKIN", label: "Piątek 18:00 (< 2 wątki)", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c7-8", filters: ["ideal"] },
+      { id: "e21", from: "N_CHECKIN", to: "N_DIAGNOSTICS", label: "Tak, wchodzę", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c8-9", filters: ["ideal"] },
+      { id: "e22", from: "N_CHECKIN", to: "N_PAUSE", label: "Pauza na tydzień", type: "warn", route: "tb", fromSide: "bottom", toSide: "top", filters: ["penalty"] },
+      { id: "e23", from: "N_PAUSE", to: "N_CHECKIN", label: "Kolejny piątek", type: "warn", route: "bottom-climb-left", lane: "bottom-2", fromSide: "bottom", toSide: "left", climbCorr: "c7-8", climbRank: 3, filters: ["penalty"], labelSeg: 1, labelT: 0.5 },
+      { id: "e24", from: "N_DIAGNOSTICS", to: "N_SUNDAY_DROP", label: "Nd 19:00 (ew. korekta wieku/km)", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c9-10", filters: ["ideal", "penalty"] },
+      { id: "e25", from: "N_SUNDAY_DROP", to: "N_DECISION_WINDOW", label: "1 mocna para", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c10-11", filters: ["ideal"] },
+      { id: "e26", from: "N_SUNDAY_DROP", to: "N_UNMATCHED", label: "Brak pasującej pary", type: "warn", route: "lr", fromSide: "right", toSide: "left", corr: "c10-11", filters: ["penalty"] },
+      { id: "e27", from: "N_UNMATCHED", to: "N_CHECKIN", label: "Priorytet #1 na następną nd", type: "warn", route: "bottom-climb-left", lane: "bottom-3", fromSide: "bottom", toSide: "left", climbCorr: "c7-8", climbRank: 2, filters: ["penalty"], labelSeg: 1, labelT: 0.52 },
+      { id: "e28", from: "N_DECISION_WINDOW", to: "N_CHAT_PLAN", label: "Obustronne Tak", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c12-13", filters: ["ideal"], labelSeg: 0, labelT: 0.52 },
+      { id: "e29", from: "N_DECISION_WINDOW", to: "N_NEUTRAL_CLOSE", label: "Brak zgody / upływ 48h", type: "warn", route: "lr", fromSide: "right", toSide: "left", corr: "c11-12", filters: ["penalty"] },
+      { id: "e30", from: "N_NEUTRAL_CLOSE", to: "N_CHECKIN", label: "Priorytet #1 (dla klikającego Tak)", type: "warn", route: "bottom-climb-left", lane: "bottom-4", fromSide: "bottom", toSide: "left", climbCorr: "c7-8", climbRank: 1, filters: ["penalty"], labelSeg: 1, labelT: 0.58 },
+
+      // --- FAZA 04 ---
+      { id: "e31", from: "N_CHAT_PLAN", to: "N_CHAT_BOOKED", label: "Ustalono termin i okolicę", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c13-14", filters: ["ideal"] },
+      { id: "e32", from: "N_CHAT_PLAN", to: "N_CHAT_END", label: "48h ciszy / 7 dni / Zakończ z klasą", type: "warn", route: "lr", fromSide: "right", toSide: "left", corr: "c13-14", filters: ["penalty"] },
+      { id: "e33", from: "N_CHAT_BOOKED", to: "N_MEETING", label: "Dzień spotkania (timer pauza)", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c14-15", filters: ["ideal"] },
+      { id: "e34", from: "N_CHAT_BOOKED", to: "N_CHAT_END", label: "Odwołano >= 3h przed (0 kar)", type: "warn", route: "tb", fromSide: "bottom", toSide: "top", filters: ["penalty"] },
+      { id: "e35", from: "N_CHAT_END", to: "N_ACTIVE_POOL", label: "Slot zwolniony", type: "default", route: "climb-top", lane: "top-3", fromSide: "right", toSide: "top", climbCorr: "c14-15", topSlotOrder: 4, filters: ["penalty"], labelSeg: 2, labelT: 0.46 },
+      { id: "e36", from: "N_MEETING", to: "N_FEEDBACK", label: "Powitanie BLE / PIN (odbyte)", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c15-16", filters: ["ideal", "privacy"] },
+      { id: "e37", from: "N_MEETING", to: "N_DISPUTE_GPS", label: "Brak drugiej osoby (+10 min)", type: "penalty", route: "tb", fromSide: "bottom", toSide: "top", filters: ["penalty", "privacy"] },
+      { id: "e38", from: "N_DISPUTE_GPS", to: "N_FREEZE_14", label: "A=dotarł, B=nie (kara dla B)", type: "penalty", route: "lr", fromSide: "right", toSide: "left", corr: "c15-16", filters: ["penalty", "privacy"] },
+      { id: "e39", from: "N_DISPUTE_GPS", to: "N_CHAT_END", label: "Oboje fałsz (brak kary)", type: "warn", route: "rl", fromSide: "left", toSide: "right", corr: "c14-15", filters: ["penalty", "privacy"] },
+      { id: "e40", from: "N_FREEZE_14", to: "N_ACTIVE_POOL", label: "Po upływie 14 dni", type: "penalty", route: "bottom-climb-left", lane: "bottom-5", fromSide: "bottom", toSide: "left", climbCorr: "c6-7", climbRank: 1, filters: ["penalty"], labelSeg: 1, labelT: 0.5 },
+      { id: "e41", from: "N_FEEDBACK", to: "N_EXIT_CHOICE", label: "Zaiskrzyło -> wychodzimy!", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c16-17", filters: ["ideal"] },
+      { id: "e42", from: "N_FEEDBACK", to: "N_ACTIVE_POOL", label: "Szukam dalej (bez gwiazdek)", type: "default", route: "top-direct", lane: "top-4", fromSide: "top", toSide: "top", topSlotOrder: 3, filters: ["ideal"], labelSeg: 1, labelT: 0.52 },
+
+      // --- FAZA 05 ---
+      { id: "e43", from: "N_EXIT_CHOICE", to: "N_PARTNER_CONFIRM", label: "Wychodzimy razem", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c17-18", filters: ["ideal"] },
+      { id: "e44", from: "N_EXIT_CHOICE", to: "N_SOLO_DELETE", label: "Odchodzę sam", type: "default", route: "lr", fromSide: "right", toSide: "left", corr: "c17-18", filters: ["privacy"] },
+      { id: "e45", from: "N_PARTNER_CONFIRM", to: "N_HIBERNATION", label: "Obie strony potwierdziły (<= 7d)", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c18-19", filters: ["ideal", "privacy"] },
+      { id: "e46", from: "N_PARTNER_CONFIRM", to: "N_SOLO_DELETE", label: "Brak potwierdzenia w 7 dni", type: "warn", route: "tb", fromSide: "bottom", toSide: "top", filters: ["penalty", "privacy"] },
+      { id: "e47", from: "N_HIBERNATION", to: "N_COUNTER_PLUS2", label: "30 dni bez powrotu", type: "ideal", route: "lr", fromSide: "right", toSide: "left", corr: "c19-20", filters: ["ideal"] },
+      { id: "e48", from: "N_HIBERNATION", to: "N_LOGIN_CHOICE", label: "Logowanie przed 30 dniem -> przerwij!", type: "warn", route: "bottom-direct", lane: "bottom-6", fromSide: "bottom", toSide: "bottom", filters: ["login", "penalty", "privacy"], labelSeg: 1, labelT: 0.52 }
+    ];
+
+    // =========================================================================
+    // 4. REFERENCJE DOM I STAN INTERAKCJI
+    // =========================================================================
+    const viewport = document.getElementById("viewport");
+    const stage = document.getElementById("stage");
+    const zonesLayer = document.getElementById("zones-layer");
+    const nodesLayer = document.getElementById("nodes-layer");
+    const edgesSvg = document.getElementById("edges-svg");
+    const labelsSvg = document.getElementById("labels-svg");
+    const edgesGroup = document.getElementById("edges-group");
+    const labelsGroup = document.getElementById("labels-group");
+    const inspector = document.getElementById("inspector");
+    const inspPhase = document.getElementById("insp-phase");
+    const inspTitle = document.getElementById("insp-title");
+    const inspSub = document.getElementById("insp-sub");
+    const inspBody = document.getElementById("insp-body");
+    const traceBar = document.getElementById("trace-bar");
+    const zoomPct = document.getElementById("zoom-pct");
+
+    const nodeMap = new Map();
+    const nodeElMap = new Map();
+    const nodeBoxMap = new Map();
+    const edgeMap = new Map();
+    const edgeDomMap = new Map();
+
+    let stageW = 8160;
+    let stageH = 1600;
+    let phaseBounds = {};
+
+    let activeFilter = "all";
+    let selectedNodeId = null;
+    let hoveredNodeId = null;
+    let hoveredEdgeId = null;
+
+    // =========================================================================
+    // 5. KROK 1: RENDEROWANIE KART W DOM (PRZY SKALI 1.0) I POMIAR WYSOKOŚCI
+    // =========================================================================
+    function renderNodesAndMeasure() {
+      nodesLayer.innerHTML = "";
+      nodeMap.clear();
+      nodeElMap.clear();
+      nodeBoxMap.clear();
+
+      // Tymczasowy reset transformacji, aby pomiary offsetHeight/offsetWidth były dokładnie w skali 1.0
+      const savedTransform = stage.style.transform;
+      stage.style.transform = "translate3d(0px, 0px, 0) scale(1)";
+
+      NODES.forEach((n) => {
+        nodeMap.set(n.id, n);
+        const card = document.createElement("div");
+        card.className = "card" + (n.isFinale ? " is-finale" : "");
+        card.dataset.id = n.id;
+        card.dataset.accent = n.accent;
+        card.style.left = getColX(n.col) + "px";
+        card.style.top = getRowY(n.row) + "px";
+
+        const tagHtml = (n.tags || []).map((t) => {
+          const cls = t === "RODO" ? "t-rodo" : t === "KARA" ? "t-kara" : t === "ETYKA" ? "t-etyka" : "t-auth";
+          return `<span class="tag-chip ${cls}">${t}</span>`;
+        }).join("");
+
+        card.innerHTML = `
+          <div class="card-top">
+            <span class="card-code">${n.code}</span>
+            <div class="card-tags">${tagHtml}</div>
+          </div>
+          <div class="card-title">${n.title}</div>
+          <div class="card-sub">${n.subtitle}</div>
+        `;
+
+        card.addEventListener("mouseenter", () => {
+          hoveredNodeId = n.id;
+          hoveredEdgeId = null;
+          updateHighlight();
+        });
+
+        card.addEventListener("mouseleave", () => {
+          if (hoveredNodeId === n.id) hoveredNodeId = null;
+          updateHighlight();
+        });
+
+        card.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openInspector(n.id);
+        });
+
+        nodesLayer.appendChild(card);
+        nodeElMap.set(n.id, card);
+      });
+
+      // Mierzymy rzeczywiste prostokąty kart po zawinięciu tekstu w DOM
+      let maxCardBottom = 0;
+      let maxCardRight = 0;
+      NODES.forEach((n) => {
+        const el = nodeElMap.get(n.id);
+        const box = {
+          x: el.offsetLeft,
+          y: el.offsetTop,
+          w: el.offsetWidth,
+          h: el.offsetHeight
+        };
+        nodeBoxMap.set(n.id, box);
+        maxCardBottom = Math.max(maxCardBottom, box.y + box.h);
+        maxCardRight = Math.max(maxCardRight, box.x + box.w);
+      });
+
+      stageW = maxCardRight + 120;
+      stageH = maxCardBottom + 360;
+      stage.style.width = stageW + "px";
+      stage.style.height = stageH + "px";
+      edgesSvg.setAttribute("width", stageW);
+      edgesSvg.setAttribute("height", stageH);
+      labelsSvg.setAttribute("width", stageW);
+      labelsSvg.setAttribute("height", stageH);
+
+      renderPhaseAndHighwayZones(maxCardBottom);
+      stage.style.transform = savedTransform;
+
+      return maxCardBottom;
+    }
+
+    function renderPhaseAndHighwayZones(maxCardBottom) {
+      zonesLayer.innerHTML = "";
+      phaseBounds = {};
+
+      // Górna strefa autostrad (4 równoległe tory: y = TOP_BASE_Y - 64, -112, -160, -208)
+      const topZone = document.createElement("div");
+      topZone.className = "highway-band";
+      topZone.style.left = "64px";
+      topZone.style.top = (TOP_BASE_Y - 252) + "px";
+      topZone.style.width = (stageW - 128) + "px";
+      topZone.style.height = "216px";
+      topZone.innerHTML = `<span class="highway-label">Górne tory powrotne -> Aktywna sala [02.2] (odstęp 48px)</span>`;
+      zonesLayer.appendChild(topZone);
+
+      // Ramki 5 faz (rozdzielone, bez nakładania)
+      const phaseTop = TOP_BASE_Y - 24;
+      const phaseHeight = (maxCardBottom - phaseTop) + 28;
+
+      Object.entries(PHASE_COL_RANGE).forEach(([key, cfg]) => {
+        const left = getColX(cfg.start) - 28;
+        const right = getColX(cfg.end) + CARD_WIDTH + 28;
+        const width = right - left;
+
+        phaseBounds[key] = {
+          x: left - 20,
+          y: phaseTop - 60,
+          w: width + 40,
+          h: phaseHeight + 120
+        };
+
+        const band = document.createElement("div");
+        band.className = "phase-band";
+        band.style.left = left + "px";
+        band.style.top = phaseTop + "px";
+        band.style.width = width + "px";
+        band.style.height = phaseHeight + "px";
+        band.innerHTML = `<div class="phase-pill">${cfg.label}</div>`;
+        zonesLayer.appendChild(band);
+      });
+
+      // Dolna strefa autostrad (6 równoległych torów co 48px)
+      const botTop = maxCardBottom + 44;
+      const botZone = document.createElement("div");
+      botZone.className = "highway-band";
+      botZone.style.left = "64px";
+      botZone.style.top = botTop + "px";
+      botZone.style.width = (stageW - 128) + "px";
+      botZone.style.height = "296px";
+      botZone.innerHTML = `<span class="highway-label">Dolne tory powrotne (kolejka / pauza / priorytet #1 / kara 14d / przerwanie hibernacji)</span>`;
+      zonesLayer.appendChild(botZone);
+    }
+
+    // =========================================================================
+    // 6. KROK 2: ROZSUWANIE PORTÓW, UNIKALNE TOROWISKA W KORYTARZACH I ROUTING
+    // =========================================================================
+    function computePortAnchors() {
+      // Grupuje wszystkie końce krawędzi per (nodeId + side) i sortuje je geometrycznie,
+      // aby linie z tej samej krawędzi nigdy nie zaczynały się w jednym punkcie ani nie krzyżowały.
+      const buckets = new Map();
+
+      function pushBucket(nodeId, side, entry) {
+        const k = `${nodeId}:${side}`;
+        if (!buckets.has(k)) buckets.set(k, []);
+        buckets.get(k).push(entry);
+      }
+
+      EDGES.forEach((e) => {
+        const fromBox = nodeBoxMap.get(e.from);
+        const toBox = nodeBoxMap.get(e.to);
+
+        // Wskaźnik kolejności sortowania portów minimalizujący krzyżowanie
+        let fromOrder = toBox.y + toBox.h / 2;
+        if (e.fromSide === "top" || e.fromSide === "bottom") fromOrder = toBox.x + toBox.w / 2;
+
+        let toOrder = fromBox.y + fromBox.h / 2;
+        if (e.toSide === "top" || e.toSide === "bottom") toOrder = fromBox.x + fromBox.w / 2;
+
+        // Precyzyjne kolejności dla wielotorowych węzłów (Aktywna sala Top, Check-in Left, Account State Right)
+        if (e.to === "N_ACTIVE_POOL" && e.toSide === "top" && e.topSlotOrder !== undefined) {
+          toOrder = e.topSlotOrder;
+        }
+        if (e.to === "N_CHECKIN" && e.toSide === "left") {
+          if (e.id === "e20") toOrder = 1;
+          else if (e.id === "e30") toOrder = 2; // bottom-4 (najdalej na lewo, wchodzi wyżej)
+          else if (e.id === "e27") toOrder = 3; // bottom-3
+          else if (e.id === "e23") toOrder = 4; // bottom-2 (najbliżej karty, wchodzi najniżej)
+        }
+        if (e.from === "N_ACCOUNT_STATE" && e.fromSide === "right") {
+          if (e.id === "e15") fromOrder = 1; // w górę do top-1
+          else if (e.id === "e12") fromOrder = 2; // do Abort Hib
+          else if (e.id === "e13") fromOrder = 3; // w dół do Blocked
+        }
+        if (e.to === "N_ACTIVE_POOL" && e.toSide === "left") {
+          if (e.id === "e17") toOrder = 1;
+          else if (e.id === "e40") toOrder = 2;
+        }
+        if (e.to === "N_BLOCKED_FROZEN" && e.toSide === "left") {
+          if (e.id === "e05") toOrder = 1;
+          else if (e.id === "e13") toOrder = 2;
+        }
+
+        pushBucket(e.from, e.fromSide, { edgeId: e.id, end: "from", order: fromOrder });
+        pushBucket(e.to, e.toSide, { edgeId: e.id, end: "to", order: toOrder });
+      });
+
+      const anchors = new Map(); // edgeId -> { from: {x,y}, to: {x,y} }
+      EDGES.forEach((e) => anchors.set(e.id, {}));
+
+      buckets.forEach((list, key) => {
+        const [nodeId, side] = key.split(":");
+        const box = nodeBoxMap.get(nodeId);
+        list.sort((a, b) => a.order - b.order);
+
+        const count = list.length;
+        list.forEach((item, idx) => {
+          // Równomierny rozkład portów na krawędzi (np. 1->50%, 2->32%/68%, 3->24%/50%/76%, 4->20%/40%/60%/80%)
+          const frac = count === 1 ? 0.5 : (idx + 1) / (count + 1);
+          const margin = count >= 3 ? 0.16 : 0.24;
+          const t = count === 1 ? 0.5 : margin + (1 - 2 * margin) * (idx / (count - 1));
+
+          let pt;
+          if (side === "left")   pt = { x: box.x, y: box.y + box.h * t };
+          else if (side === "right")  pt = { x: box.x + box.w, y: box.y + box.h * t };
+          else if (side === "top")    pt = { x: box.x + box.w * t, y: box.y };
+          else                        pt = { x: box.x + box.w * t, y: box.y + box.h };
+
+          anchors.get(item.edgeId)[item.end] = {
+            x: Math.round(pt.x),
+            y: Math.round(pt.y)
+          };
+        });
+      });
+
+      return anchors;
+    }
+
+    function computeCorridorOffsets(anchors) {
+      // Każda linia biegnąca pionowo w danym korytarzu między kolumnami dostaje unikalny X co 14px
+      const corrBuckets = new Map();
+
+      function register(corrKey, edgeId, sortPriority) {
+        if (!corrBuckets.has(corrKey)) corrBuckets.set(corrKey, []);
+        corrBuckets.get(corrKey).push({ edgeId, sortPriority });
+      }
+
+      EDGES.forEach((e) => {
+        const a = anchors.get(e.id);
+        if (e.route === "lr" || e.route === "rl") {
+          if (Math.abs(a.from.y - a.to.y) > 2 && e.corr) {
+            register(e.corr, e.id, a.from.y);
+          }
+        } else if (e.route === "gutter-drop") {
+          register(e.corr, e.id, -1000);
+        } else if (e.route === "climb-top") {
+          register(e.climbCorr, e.id, -500);
+        } else if (e.route === "bottom-climb-left") {
+          // climbRank 1 = najbardziej na lewo (bottom-4), climbRank 3 = najbardziej na prawo (bottom-2)
+          register(e.climbCorr, e.id, (e.climbRank || 1) * 100);
+        }
+      });
+
+      const trackX = new Map(); // edgeId -> exact X inside its corridor
+      corrBuckets.forEach((items, corrKey) => {
+        const [cLeftStr, cRightStr] = corrKey.slice(1).split("-");
+        const cLeft = parseInt(cLeftStr, 10);
+        const cRight = parseInt(cRightStr, 10);
+        const xMin = getColX(cLeft) + CARD_WIDTH;
+        const xMax = getColX(cRight);
+        const center = (xMin + xMax) / 2;
+
+        items.sort((a, b) => a.sortPriority - b.sortPriority);
+        const step = 16; // >= 14px gwarantowane rozdzielenie pionowych odcinków
+        const totalSpan = (items.length - 1) * step;
+
+        items.forEach((item, idx) => {
+          const xVal = Math.round(center - totalSpan / 2 + idx * step);
+          trackX.set(item.edgeId, xVal);
+        });
+      });
+
+      return trackX;
+    }
+
+    function getHighwayY(lane, maxCardBottom) {
+      const topMap = {
+        "top-1": TOP_BASE_Y - 64,
+        "top-2": TOP_BASE_Y - 112,
+        "top-3": TOP_BASE_Y - 160,
+        "top-4": TOP_BASE_Y - 208
+      };
+      if (topMap[lane] !== undefined) return topMap[lane];
+
+      const botMap = {
+        "bottom-1": maxCardBottom + 76,
+        "bottom-2": maxCardBottom + 124,
+        "bottom-3": maxCardBottom + 172,
+        "bottom-4": maxCardBottom + 220,
+        "bottom-5": maxCardBottom + 268,
+        "bottom-6": maxCardBottom + 316
+      };
+      return botMap[lane];
+    }
+
+    function simplifyPoints(pts) {
+      const dedup = [];
+      for (const p of pts) {
+        const last = dedup[dedup.length - 1];
+        if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 0.8) {
+          dedup.push({ x: Math.round(p.x), y: Math.round(p.y) });
+        }
+      }
+      const clean = [];
+      for (let i = 0; i < dedup.length; i++) {
+        if (i === 0 || i === dedup.length - 1) {
+          clean.push(dedup[i]);
+        } else {
+          const prev = clean[clean.length - 1];
+          const curr = dedup[i];
+          const next = dedup[i + 1];
+          const colX = Math.abs(prev.x - curr.x) <= 1 && Math.abs(curr.x - next.x) <= 1;
+          const colY = Math.abs(prev.y - curr.y) <= 1 && Math.abs(curr.y - next.y) <= 1;
+          if (!colX && !colY) clean.push(curr);
+        }
+      }
+      return clean;
+    }
+
+    function buildEdgePolyline(edge, anchors, trackX, maxCardBottom) {
+      const { from: p1, to: p2 } = anchors.get(edge.id);
+      const pts = [p1];
+
+      if (edge.route === "lr" || edge.route === "rl") {
+        if (Math.abs(p1.y - p2.y) <= 2) {
+          pts.push(p2);
+        } else {
+          const mx = trackX.get(edge.id) ?? Math.round((p1.x + p2.x) / 2);
+          pts.push({ x: mx, y: p1.y });
+          pts.push({ x: mx, y: p2.y });
+          pts.push(p2);
+        }
+      } else if (edge.route === "tb") {
+        if (Math.abs(p1.x - p2.x) <= 2) {
+          pts.push(p2);
+        } else {
+          const my = Math.round((p1.y + p2.y) / 2);
+          pts.push({ x: p1.x, y: my });
+          pts.push({ x: p2.x, y: my });
+          pts.push(p2);
+        }
+      } else if (edge.route === "gutter-drop") {
+        // Czyste przejście w pustym pasie poziomym między wierszem 0 a 1.8
+        const mx = trackX.get(edge.id);
+        pts.push({ x: p1.x, y: edge.gutterY });
+        pts.push({ x: mx, y: edge.gutterY });
+        pts.push({ x: mx, y: p2.y });
+        pts.push(p2);
+      } else if (edge.route === "top-direct" || edge.route === "bottom-direct") {
+        const hy = getHighwayY(edge.lane, maxCardBottom);
+        pts.push({ x: p1.x, y: hy });
+        pts.push({ x: p2.x, y: hy });
+        pts.push(p2);
+      } else if (edge.route === "climb-top") {
+        const hy = getHighwayY(edge.lane, maxCardBottom);
+        const cx = trackX.get(edge.id);
+        pts.push({ x: cx, y: p1.y });
+        pts.push({ x: cx, y: hy });
+        pts.push({ x: p2.x, y: hy });
+        pts.push(p2);
+      } else if (edge.route === "bottom-climb-left") {
+        const hy = getHighwayY(edge.lane, maxCardBottom);
+        const cx = trackX.get(edge.id);
+        pts.push({ x: p1.x, y: hy });
+        pts.push({ x: cx, y: hy });
+        pts.push({ x: cx, y: p2.y });
+        pts.push(p2);
+      }
+
+      return simplifyPoints(pts);
+    }
+
+    function polylineToRoundedSvgPath(points, radius = 10) {
+      if (points.length < 2) return "";
+      let d = `M ${points[0].x} ${points[0].y}`;
+
+      for (let i = 1; i < points.length - 1; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        const next = points[i + 1];
+
+        const d1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+        const d2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+        const r = Math.min(radius, d1 * 0.45, d2 * 0.45);
+
+        const sx = curr.x + ((prev.x - curr.x) / (d1 || 1)) * r;
+        const sy = curr.y + ((prev.y - curr.y) / (d1 || 1)) * r;
+        const ex = curr.x + ((next.x - curr.x) / (d2 || 1)) * r;
+        const ey = curr.y + ((next.y - curr.y) / (d2 || 1)) * r;
+
+        d += ` L ${sx.toFixed(1)} ${sy.toFixed(1)}`;
+        d += ` Q ${curr.x} ${curr.y} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+      }
+
+      const last = points[points.length - 1];
+      d += ` L ${last.x} ${last.y}`;
+      return d;
+    }
+
+    // =========================================================================
+    // 7. KROK 3: ALGORYTM UNIKANIA KOLIZJI ETYKIET (ZERO ZASŁANIANIA)
+    // =========================================================================
+    function rectsOverlap(a, b, pad = 0) {
+      return !(
+        a.x + a.w + pad <= b.x ||
+        b.x + b.w + pad <= a.x ||
+        a.y + a.h + pad <= b.y ||
+        b.y + b.h + pad <= a.y
+      );
+    }
+
+    function intersectionArea(a, b) {
+      const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+      const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+      return ix * iy;
+    }
+
+    function placeCollisionFreePill(points, pillW, pillH, edge, allCardBoxes, placedPillBoxes) {
+      const segments = [];
+      for (let i = 0; i < points.length - 1; i++) {
+        const a = points[i];
+        const b = points[i + 1];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const isHoriz = Math.abs(a.y - b.y) <= 1;
+        segments.push({ idx: i, a, b, len, isHoriz });
+      }
+
+      // Preferujemy długie odcinki poziome (najczytelniejsze pod tekst) lub jawnie wskazany segment
+      let ordered = [...segments].sort((s1, s2) => {
+        const score1 = s1.len * (s1.isHoriz ? 1.45 : 0.7);
+        const score2 = s2.len * (s2.isHoriz ? 1.45 : 0.7);
+        return score2 - score1;
+      });
+
+      if (edge.labelSeg !== undefined && segments[edge.labelSeg]) {
+        const pref = segments[edge.labelSeg];
+        ordered = [pref, ...ordered.filter((s) => s.idx !== pref.idx)];
+      }
+
+      const tList = edge.labelT !== undefined
+        ? [edge.labelT, 0.5, 0.35, 0.65, 0.25, 0.75, 0.18, 0.82]
+        : [0.5, 0.38, 0.62, 0.28, 0.72, 0.2, 0.8];
+
+      const perpOffsets = [0, -22, 22, -38, 38];
+
+      let best = null;
+      let bestCost = Infinity;
+
+      for (const seg of ordered) {
+        if (seg.len < 44) continue;
+
+        // Bezpieczny margines od narożników i grotu strzałki
+        const cornerPad = Math.min(26, seg.len * 0.22);
+
+        for (const perp of perpOffsets) {
+          for (const t of tList) {
+            const distFromStart = seg.len * t;
+            const distFromEnd = seg.len * (1 - t);
+            if (seg.len > 90 && (distFromStart < cornerPad || distFromEnd < cornerPad)) continue;
+
+            const cx = seg.a.x + (seg.b.x - seg.a.x) * t + (seg.isHoriz ? 0 : perp);
+            const cy = seg.a.y + (seg.b.y - seg.a.y) * t + (seg.isHoriz ? perp : 0);
+            const box = { x: cx - pillW / 2, y: cy - pillH / 2, w: pillW, h: pillH };
+
+            let hitsCard = false;
+            let hitsPill = false;
+            let cost = Math.abs(perp) * 1.5 + (seg.isHoriz ? 0 : 18);
+
+            for (const cBox of allCardBoxes) {
+              if (rectsOverlap(box, cBox, 8)) {
+                hitsCard = true;
+                cost += 20000 + intersectionArea(box, cBox);
+              }
+            }
+
+            for (const pBox of placedPillBoxes) {
+              if (rectsOverlap(box, pBox, 6)) {
+                hitsPill = true;
+                cost += 8000 + intersectionArea(box, pBox);
+              }
+            }
+
+            if (!hitsCard && !hitsPill) {
+              return { cx, cy, box };
+            }
+
+            if (cost < bestCost) {
+              bestCost = cost;
+              best = { cx, cy, box };
+            }
+          }
+        }
+      }
+
+      if (best) return best;
+      const fb = ordered[0] || segments[0];
+      const fcx = (fb.a.x + fb.b.x) / 2;
+      const fcy = (fb.a.y + fb.b.y) / 2;
+      return { cx: fcx, cy: fcy, box: { x: fcx - pillW / 2, y: fcy - pillH / 2, w: pillW, h: pillH } };
+    }
+
+    function renderEdgesAndLabels(maxCardBottom) {
+      edgesGroup.innerHTML = "";
+      labelsGroup.innerHTML = "";
+      edgeMap.clear();
+      edgeDomMap.clear();
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      const anchors = computePortAnchors();
+      const trackX = computeCorridorOffsets(anchors);
+      const allCardBoxes = Array.from(nodeBoxMap.values());
+      const placedPillBoxes = [];
+
+      // Pomiar szerokości tekstu etykiet przy pomocy canvas 2D (dokładność co do piksela)
+      const measureCanvas = document.createElement("canvas");
+      const ctx = measureCanvas.getContext("2d");
+      ctx.font = '500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
+      EDGES.forEach((edge) => {
+        edgeMap.set(edge.id, edge);
+        const pts = buildEdgePolyline(edge, anchors, trackX, maxCardBottom);
+        const d = polylineToRoundedSvgPath(pts, 10);
+
+        const g = document.createElementNS(svgNS, "g");
+        g.setAttribute("class", "edge-group");
+        g.dataset.id = edge.id;
+
+        const path = document.createElementNS(svgNS, "path");
+        path.setAttribute("d", d);
+        path.setAttribute("class", `edge-path type-${edge.type}`);
+        path.setAttribute("marker-end", `url(#arr-${edge.type})`);
+
+        const flow = document.createElementNS(svgNS, "path");
+        flow.setAttribute("d", d);
+        flow.setAttribute("class", `edge-flow type-${edge.type}`);
+
+        const hit = document.createElementNS(svgNS, "path");
+        hit.setAttribute("d", d);
+        hit.setAttribute("class", "edge-hit");
+
+        const onEnter = () => {
+          hoveredEdgeId = edge.id;
+          hoveredNodeId = null;
+          updateHighlight();
+        };
+        const onLeave = () => {
+          if (hoveredEdgeId === edge.id) hoveredEdgeId = null;
+          updateHighlight();
+        };
+        const onClick = (ev) => {
+          ev.stopPropagation();
+          openInspector(edge.to);
+          focusNode(edge.to, true);
+        };
+
+        hit.addEventListener("mouseenter", onEnter);
+        hit.addEventListener("mouseleave", onLeave);
+        hit.addEventListener("click", onClick);
+
+        g.appendChild(path);
+        g.appendChild(flow);
+        g.appendChild(hit);
+        edgesGroup.appendChild(g);
+
+        // Kapsułka etykiety
+        let pillG = null;
+        if (edge.label) {
+          const txtW = Math.ceil(ctx.measureText(edge.label).width);
+          const pillW = txtW + 16;
+          const pillH = 21;
+
+          const placed = placeCollisionFreePill(pts, pillW, pillH, edge, allCardBoxes, placedPillBoxes);
+          placedPillBoxes.push(placed.box);
+
+          pillG = document.createElementNS(svgNS, "g");
+          pillG.setAttribute("class", `edge-pill type-${edge.type}`);
+          pillG.dataset.id = edge.id;
+
+          const rect = document.createElementNS(svgNS, "rect");
+          rect.setAttribute("x", (placed.cx - pillW / 2).toFixed(1));
+          rect.setAttribute("y", (placed.cy - pillH / 2).toFixed(1));
+          rect.setAttribute("width", pillW);
+          rect.setAttribute("height", pillH);
+          rect.setAttribute("rx", 10.5);
+
+          const text = document.createElementNS(svgNS, "text");
+          text.setAttribute("x", placed.cx.toFixed(1));
+          text.setAttribute("y", (placed.cy + 0.5).toFixed(1));
+          text.textContent = edge.label;
+
+          pillG.appendChild(rect);
+          pillG.appendChild(text);
+
+          pillG.addEventListener("mouseenter", onEnter);
+          pillG.addEventListener("mouseleave", onLeave);
+          pillG.addEventListener("click", onClick);
+
+          labelsGroup.appendChild(pillG);
+        }
+
+        edgeDomMap.set(edge.id, { group: g, pill: pillG, edge });
+      });
+    }
+
+    // =========================================================================
+    // 8. IZOLOWANIE ŚCIEŻEK (HOVER / SELECT / FILTER) + DOLNY PASEK TRASY
+    // =========================================================================
+    function updateHighlight() {
+      const focusNodeId = hoveredNodeId || (!hoveredEdgeId ? selectedNodeId : null);
+
+      nodeElMap.forEach((el, id) => {
+        el.classList.toggle("selected", id === selectedNodeId);
+        el.classList.remove("dimmed");
+      });
+
+      edgeDomMap.forEach(({ group, pill }) => {
+        group.classList.remove("dimmed", "highlighted", "animated");
+        if (pill) pill.classList.remove("dimmed", "highlighted");
+      });
+
+      // 1. Najechanie na krawędź
+      if (hoveredEdgeId) {
+        const e = edgeMap.get(hoveredEdgeId);
+        const src = nodeMap.get(e.from);
+        const dst = nodeMap.get(e.to);
+
+        nodeElMap.forEach((el, id) => {
+          if (id !== e.from && id !== e.to) el.classList.add("dimmed");
+        });
+
+        edgeDomMap.forEach(({ group, pill }, id) => {
+          if (id === hoveredEdgeId) {
+            group.classList.add("highlighted", "animated");
+            if (pill) pill.classList.add("highlighted");
+          } else {
+            group.classList.add("dimmed");
+            if (pill) pill.classList.add("dimmed");
+          }
+        });
+
+        traceBar.classList.add("active");
+        traceBar.innerHTML =
+          `<strong>[${src.code}] ${src.title}</strong>` +
+          `<span class="sep-arrow">-&gt;</span>` +
+          `<span class="cond-txt">${e.label}</span>` +
+          `<span class="sep-arrow">-&gt;</span>` +
+          `<strong>[${dst.code}] ${dst.title}</strong>`;
+        return;
+      }
+
+      // 2. Najechanie lub zaznaczenie węzła
+      if (focusNodeId) {
+        const activeEdges = new Set();
+        const neighbors = new Set([focusNodeId]);
+        let inCnt = 0;
+        let outCnt = 0;
+
+        EDGES.forEach((e) => {
+          if (e.from === focusNodeId) {
+            activeEdges.add(e.id);
+            neighbors.add(e.to);
+            outCnt++;
+          } else if (e.to === focusNodeId) {
+            activeEdges.add(e.id);
+            neighbors.add(e.from);
+            inCnt++;
+          }
+        });
+
+        nodeElMap.forEach((el, id) => {
+          if (!neighbors.has(id)) el.classList.add("dimmed");
+        });
+
+        edgeDomMap.forEach(({ group, pill }, id) => {
+          if (activeEdges.has(id)) {
+            group.classList.add("highlighted", "animated");
+            if (pill) pill.classList.add("highlighted");
+          } else {
+            group.classList.add("dimmed");
+            if (pill) pill.classList.add("dimmed");
+          }
+        });
+
+        const n = nodeMap.get(focusNodeId);
+        traceBar.classList.add("active");
+        traceBar.innerHTML =
+          `<strong>[${n.code}] ${n.title}</strong>` +
+          `<span class="sep-arrow">|</span>Wejścia: <strong>${inCnt}</strong>` +
+          `<span class="sep-arrow">|</span>Wyjścia: <strong>${outCnt}</strong>` +
+          `<span class="sep-arrow">|</span>Kliknij kartę, aby zbadać szczegóły w Inspektorze`;
+        return;
+      }
+
+      // 3. Aktywny filtr z paska
+      if (activeFilter !== "all") {
+        const matchedNodes = new Set();
+        const matchedEdges = new Set();
+
+        EDGES.forEach((e) => {
+          if (e.filters && e.filters.includes(activeFilter)) {
+            matchedEdges.add(e.id);
+            matchedNodes.add(e.from);
+            matchedNodes.add(e.to);
+          }
+        });
+        NODES.forEach((n) => {
+          if (n.filters && n.filters.includes(activeFilter)) {
+            matchedNodes.add(n.id);
+          }
+        });
+
+        nodeElMap.forEach((el, id) => {
+          if (!matchedNodes.has(id)) el.classList.add("dimmed");
+        });
+
+        edgeDomMap.forEach(({ group, pill }, id) => {
+          if (matchedEdges.has(id)) {
+            group.classList.add("highlighted", "animated");
+            if (pill) pill.classList.add("highlighted");
+          } else {
+            group.classList.add("dimmed");
+            if (pill) pill.classList.add("dimmed");
+          }
+        });
+
+        const filterLabels = {
+          ideal: "Ścieżka idealna: od Ekranu startowego z kodem do Globalnego Licznika +2",
+          login: "Logowanie i powroty: Passkey (0 zł), odzyskiwanie SMS w RAM, router stanu i przerwanie hibernacji",
+          privacy: "Ochrona RODO: HMAC-SHA256 w RAM, brak biometrii twarzy, czyszczenie EXIF, lokalne testy GPS",
+          penalty: "Kary i bezpieczniki: 7 łatek audytu, etyka 48h, śluza 55:45, 2x GPS i zamrożenie 14 dni"
+        };
+        traceBar.classList.add("active");
+        traceBar.textContent = `Filtr: ${filterLabels[activeFilter]}`;
+        return;
+      }
+
+      traceBar.classList.remove("active");
+      traceBar.textContent =
+        "Najedź na dowolną kartę lub ścieżkę, aby wyizolować połączenia. Kliknij kartę, aby otworzyć Inspektor.";
+    }
+
+    // =========================================================================
+    // 9. PRAWY ZWIJANY PANEL INSPEKTORA
+    // =========================================================================
+    function openInspector(nodeId) {
+      selectedNodeId = nodeId;
+      const n = nodeMap.get(nodeId);
+      if (!n) return;
+
+      inspPhase.textContent = `FAZA ${PHASE_COL_RANGE[n.phase].label.toUpperCase()} / [${n.code}]`;
+      inspTitle.textContent = n.title;
+      inspSub.textContent = n.subtitle;
+
+      const incoming = EDGES.filter((e) => e.to === nodeId);
+      const outgoing = EDGES.filter((e) => e.from === nodeId);
+
+      const ruleBlock = n.rule
+        ? `
+          <div>
+            <div class="insp-label">${n.rule.title}</div>
+            <div class="insp-rule r-${n.rule.type}">${n.rule.text}</div>
+          </div>
+        `
+        : "";
+
+      inspBody.innerHTML = `
+        <div>
+          <div class="insp-label">Opis mechanizmu</div>
+          <p class="insp-text">${n.desc}</p>
+        </div>
+
+        ${ruleBlock}
+
+        <div>
+          <div class="insp-label">Przychodzi z (${incoming.length})</div>
+          <div class="insp-links">
+            ${incoming.length
+              ? incoming.map((e) => {
+                  const src = nodeMap.get(e.from);
+                  return `
+                    <button class="insp-link-btn" data-jump="${src.id}">
+                      <span class="insp-link-top">
+                        <span>[${src.code}] ${src.title}</span>
+                        <span>-&gt;</span>
+                      </span>
+                      <span class="insp-link-cond">Warunek: ${e.label}</span>
+                    </button>
+                  `;
+                }).join("")
+              : '<p class="insp-text">Punkt startowy przepływu.</p>'
+            }
+          </div>
+        </div>
+
+        <div>
+          <div class="insp-label">Prowadzi do (${outgoing.length})</div>
+          <div class="insp-links">
+            ${outgoing.length
+              ? outgoing.map((e) => {
+                  const dst = nodeMap.get(e.to);
+                  return `
+                    <button class="insp-link-btn" data-jump="${dst.id}">
+                      <span class="insp-link-top">
+                        <span>[${dst.code}] ${dst.title}</span>
+                        <span>-&gt;</span>
+                      </span>
+                      <span class="insp-link-cond">Ścieżka: ${e.label}</span>
+                    </button>
+                  `;
+                }).join("")
+              : '<p class="insp-text">Punkt końcowy tej gałęzi.</p>'
+            }
+          </div>
+        </div>
+      `;
+
+      inspBody.querySelectorAll("[data-jump]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetId = btn.dataset.jump;
+          openInspector(targetId);
+          focusNode(targetId, true);
+        });
+      });
+
+      inspector.classList.add("open");
+      updateHighlight();
+    }
+
+    function closeInspector() {
+      selectedNodeId = null;
+      inspector.classList.remove("open");
+      updateHighlight();
+    }
+
+    document.getElementById("insp-close").addEventListener("click", closeInspector);
+
+    // =========================================================================
+    // 10. KAMERA: PAN, ZOOM (MYSZ + DOTYK) I PŁYNNE LOTY DO FAZ
+    // =========================================================================
+    let cam = { x: 0, y: 0, scale: 0.78 };
+    let rafId = null;
+
+    function applyCamera() {
+      stage.style.transform = `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.scale})`;
+      zoomPct.textContent = Math.round(cam.scale * 100) + "%";
+    }
+
+    function animateCamera(tx, ty, ts, duration = 380) {
+      if (rafId) cancelAnimationFrame(rafId);
+      const s = { ...cam };
+      const t0 = performance.now();
+
+      function step(now) {
+        const p = Math.min(1, (now - t0) / duration);
+        const ease = 1 - Math.pow(1 - p, 3);
+        cam.x = s.x + (tx - s.x) * ease;
+        cam.y = s.y + (ty - s.y) * ease;
+        cam.scale = s.scale + (ts - s.scale) * ease;
+        applyCamera();
+        if (p < 1) rafId = requestAnimationFrame(step);
+        else rafId = null;
+      }
+      rafId = requestAnimationFrame(step);
+    }
+
+    function focusRect(rect, animate = true, maxScale = 0.96) {
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight - 48;
+      const pad = 34;
+      const nextScale = Math.max(0.14, Math.min(maxScale, (vw - pad * 2) / rect.w, (vh - pad * 2) / rect.h));
+      const tx = (vw - rect.w * nextScale) / 2 - rect.x * nextScale;
+      const ty = (vh - rect.h * nextScale) / 2 - rect.y * nextScale;
+
+      if (animate) animateCamera(tx, ty, nextScale);
+      else {
+        cam = { x: tx, y: ty, scale: nextScale };
+        applyCamera();
+      }
+    }
+
+    function fitWholeDiagram(animate = true) {
+      focusRect({ x: 40, y: 50, w: stageW - 80, h: stageH - 70 }, animate, 0.85);
+    }
+
+    function focusNode(nodeId, animate = true) {
+      const box = nodeBoxMap.get(nodeId);
+      if (!box) return;
+      const inspW = inspector.classList.contains("open") && window.innerWidth > 960 ? 370 : 0;
+      const vw = viewport.clientWidth - inspW;
+      const vh = viewport.clientHeight - 48;
+      const nextScale = Math.max(0.74, Math.min(1.05, cam.scale));
+      const cx = box.x + box.w / 2;
+      const cy = box.y + box.h / 2;
+      const tx = vw / 2 - cx * nextScale;
+      const ty = vh / 2 - cy * nextScale;
+
+      if (animate) animateCamera(tx, ty, nextScale, 320);
+      else {
+        cam = { x: tx, y: ty, scale: nextScale };
+        applyCamera();
+      }
+    }
+
+    function zoomAround(factor, mx = viewport.clientWidth / 2, my = viewport.clientHeight / 2) {
+      if (rafId) cancelAnimationFrame(rafId);
+      const nextScale = Math.max(0.14, Math.min(1.6, cam.scale * factor));
+      cam.x = mx - (mx - cam.x) * (nextScale / cam.scale);
+      cam.y = my - (my - cam.y) * (nextScale / cam.scale);
+      cam.scale = nextScale;
+      applyCamera();
+    }
+
+    // Mysz: przesuwanie płótna i zoom kółkiem
+    let isDragging = false;
+    let movedDuringDrag = false;
+    let dragOrigin = { x: 0, y: 0 };
+
+    viewport.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      if (e.target.closest(".card") || e.target.closest(".zoom-hud") || e.target.closest(".trace-bar")) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      isDragging = true;
+      movedDuringDrag = false;
+      viewport.classList.add("grabbing");
+      dragOrigin = { x: e.clientX - cam.x, y: e.clientY - cam.y };
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isDragging) return;
+      const nx = e.clientX - dragOrigin.x;
+      const ny = e.clientY - dragOrigin.y;
+      if (Math.hypot(nx - cam.x, ny - cam.y) > 3) movedDuringDrag = true;
+      cam.x = nx;
+      cam.y = ny;
+      applyCamera();
+    });
+
+    window.addEventListener("mouseup", () => {
+      isDragging = false;
+      viewport.classList.remove("grabbing");
+    });
+
+    viewport.addEventListener("click", (e) => {
+      if (movedDuringDrag) return;
+      if (!e.target.closest(".card") && !e.target.closest(".edge-pill") && !e.target.closest(".edge-hit")) {
+        if (selectedNodeId) closeInspector();
+      }
+    });
+
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const factor = e.deltaY < 0 ? 1.11 : 0.90;
+      zoomAround(factor, e.clientX - rect.left, e.clientY - rect.top);
+    }, { passive: false });
+
+    // Dotyk: przesuwanie i pinch-to-zoom
+    let touchInfo = null;
+    viewport.addEventListener("touchstart", (e) => {
+      if (e.target.closest(".card") || e.target.closest(".zoom-hud")) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (e.touches.length === 1) {
+        touchInfo = { mode: "pan", sx: e.touches[0].clientX - cam.x, sy: e.touches[0].clientY - cam.y };
+      } else if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        touchInfo = { mode: "pinch", dist: Math.hypot(dx, dy) };
+      }
+    }, { passive: true });
+
+    viewport.addEventListener("touchmove", (e) => {
+      if (!touchInfo) return;
+      if (touchInfo.mode === "pan" && e.touches.length === 1) {
+        cam.x = e.touches[0].clientX - touchInfo.sx;
+        cam.y = e.touches[0].clientY - touchInfo.sy;
+        applyCamera();
+      } else if (touchInfo.mode === "pinch" && e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        const rect = viewport.getBoundingClientRect();
+        const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+        const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+        zoomAround(dist / (touchInfo.dist || 1), mx, my);
+        touchInfo.dist = dist;
+      }
+    }, { passive: true });
+
+    viewport.addEventListener("touchend", () => { touchInfo = null; });
+
+    // Klawisz Escape zamyka modal lub inspektor
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (mermaidModal.classList.contains("open")) mermaidModal.classList.remove("open");
+        else if (selectedNodeId) closeInspector();
+      }
+    });
+
+    // =========================================================================
+    // 11. PRZYCISKI FAZ, FILTRÓW, MOTYWU I EKSPORTU MERMAID
+    // =========================================================================
+    document.querySelectorAll("#phase-nav .btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#phase-nav .btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const bounds = phaseBounds[btn.dataset.phase];
+        if (bounds) focusRect(bounds, true, 0.94);
+      });
+    });
+
+    document.querySelectorAll("#filter-nav .btn-filter").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#filter-nav .btn-filter").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeFilter = btn.dataset.filter;
+        selectedNodeId = null;
+        inspector.classList.remove("open");
+        updateHighlight();
+      });
+    });
+
+    document.getElementById("btn-zoom-in").addEventListener("click", () => zoomAround(1.18));
+    document.getElementById("btn-zoom-out").addEventListener("click", () => zoomAround(0.84));
+    document.getElementById("btn-fit").addEventListener("click", () => {
+      document.querySelectorAll("#phase-nav .btn").forEach((b) => b.classList.remove("active"));
+      fitWholeDiagram(true);
+    });
+    document.getElementById("btn-reset-100").addEventListener("click", () => {
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const cx = (vw / 2 - cam.x) / cam.scale;
+      const cy = (vh / 2 - cam.y) / cam.scale;
+      animateCamera(vw / 2 - cx, vh / 2 - cy, 1.0, 260);
+    });
+
+    // Przełącznik motywu Jasny / Ciemny
+    const btnTheme = document.getElementById("btn-theme");
+    const labelTheme = document.getElementById("label-theme");
+    const iconTheme = document.getElementById("icon-theme");
+
+    btnTheme.addEventListener("click", () => {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      const next = isDark ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      labelTheme.textContent = next === "dark" ? "Tryb jasny" : "Tryb ciemny";
+      iconTheme.innerHTML = next === "dark"
+        ? '<circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />'
+        : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />';
+    });
+
+    // Eksport Mermaid (100% spójny ze wszystkimi 33 węzłami i 48 ścieżkami, bez emotikonów)
+    const mermaidModal = document.getElementById("mermaid-modal");
+    const mermaidTextarea = document.getElementById("mermaid-code");
+    const toast = document.getElementById("toast");
+
+    function generateMermaid() {
+      const lines = ["flowchart LR", ""];
+
+      Object.entries(PHASE_COL_RANGE).forEach(([pKey, cfg]) => {
+        lines.push(`  subgraph ${pKey.toUpperCase()}["${cfg.label}"]`);
+        NODES.filter((n) => n.phase === pKey).forEach((n) => {
+          const cleanTitle = n.title.replace(/"/g, "'");
+          const cleanSub = n.subtitle.replace(/"/g, "'");
+          const shape = n.isFinale
+            ? `(["${n.code} ${cleanTitle} - ${cleanSub}"])`
+            : `["${n.code} ${cleanTitle} - ${cleanSub}"]`;
+          lines.push(`    ${n.id}${shape}`);
+        });
+        lines.push("  end", "");
+      });
+
+      EDGES.forEach((e) => {
+        const arrow = e.type === "warn" ? "-.->" : "-->";
+        const cleanLbl = e.label.replace(/"/g, "'");
+        lines.push(`  ${e.from} ${arrow}|"${cleanLbl}"| ${e.to}`);
+      });
+
+      return lines.join("\n");
+    }
+
+    document.getElementById("btn-mermaid").addEventListener("click", () => {
+      mermaidTextarea.value = generateMermaid();
+      mermaidModal.classList.add("open");
+    });
+
+    document.getElementById("btn-close-modal").addEventListener("click", () => {
+      mermaidModal.classList.remove("open");
+    });
+
+    mermaidModal.addEventListener("click", (e) => {
+      if (e.target === mermaidModal) mermaidModal.classList.remove("open");
+    });
+
+    document.getElementById("btn-copy-mermaid").addEventListener("click", () => {
+      mermaidTextarea.focus();
+      mermaidTextarea.select();
+      try {
+        document.execCommand("copy");
+      } catch (err) {
+        // Ignoruj ewentualne ograniczenia iFrame
+      }
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2200);
+    });
+
+    // =========================================================================
+    // 12. INICJALIZACJA PO ZAŁADOWANIU STRONY
+    // =========================================================================
+    function buildAll() {
+      const maxBottom = renderNodesAndMeasure();
+      renderEdgesAndLabels(maxBottom);
+      updateHighlight();
+    }
+
+    window.addEventListener("load", () => {
+      buildAll();
+      // Domyślnie wyraźny widok startowy na Fazę 01 (ekran startowy z obiema ścieżkami: kod zaproszenia + logowanie)
+      if (phaseBounds.p1) {
+        focusRect(phaseBounds.p1, false, 0.92);
+        const p1Btn = document.querySelector('#phase-nav .btn[data-phase="p1"]');
+        if (p1Btn) p1Btn.classList.add("active");
+      }
+    });
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        buildAll();
+      }, 120);
+    });
+  </script>
+</body>
+</html>
