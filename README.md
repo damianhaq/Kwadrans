@@ -129,6 +129,105 @@ Koniec z całodobowym swipowaniem. Aplikacja działa w spokojnym, przewidywalnym
 
 ---
 
+flowchart LR
+
+  subgraph P1["01 Start, Rejestracja i Logowanie"]
+    N_START["01.1 Ekran startowy i Manifest - Licznik utraconych kont / pilotaż 300 osób"]
+    N_INVITE["01.2 Kod zaproszenia - Bramka anty-bot i Web of Trust"]
+    N_LOGIN_CHOICE["01.3 Już mam konto (Logowanie) - Powrót zarejestrowanego użytkownika"]
+    N_SMS_HMAC["01.4 Numer +48 -> HMAC w RAM + OTP - Zero surowych numerów w bazie (RODO)"]
+    N_PASSKEY_LOGIN["01.5 Logowanie Passkey (WebAuthn) - Ten sam telefon: odcisk / twarz (0 zł)"]
+    N_RECOVERY_SMS["01.6 Nowy telefon (Odzyskanie SMS) - HMAC w RAM rozpoznaje stare konto"]
+    N_SETUP_CONSENT["01.7 Passkey i 3 ludzkie zgody - Atomowe utworzenie konta + RODO"]
+    N_ACCOUNT_STATE["01.8 Router stanu konta - Weryfikacja statusu po zalogowaniu"]
+    N_PROFILE["01.9 Profil anty-iluzoryczny - Kamera WebRTC + 20s głosu + filtry"]
+    N_ABORT_HIB["01.10 Przerwanie 30-dniowej hibernacji - Anulowanie planowanego +2 na liczniku"]
+    N_BLOCKED_FROZEN["01.11 Konto zablokowane / Zamrożone - Ban stały lub licznik kary 14 dni"]
+  end
+
+  subgraph P2["02 Śluza 1:1 i Przedpokój"]
+    N_AIRLOCK_CHECK["02.1 Śluza proporcji 1:1 (max 55:45) - Liczy tylko aktywnych z ost. 2 rzutów"]
+    N_ACTIVE_POOL["02.2 Aktywna sala (Błoga cisza) - Zero swipowania, odliczanie do rzutu"]
+    N_WAITLIST["02.3 Przedpokój (Poczekalnia) - Jawny licznik + priorytet pod prąd"]
+  end
+
+  subgraph P3["03 Rytm Weekendu i Niedzielny Rzut"]
+    N_CHECKIN["03.1 Okno check-inu (Pt 18:00 – Nd 12:00) - Gotowość na tydzień + limit < 2 wątków"]
+    N_PAUSE["03.2 Pauza na ten tydzień - Konto śpi bez straty miejsca"]
+    N_DIAGNOSTICS["03.3 Diagnostyka filtrów (Nd 12:00) - Skan po zamknięciu listy (7h zapasu)"]
+    N_SUNDAY_DROP["03.4 Niedzielny Rzut Główny (Nd 19:00) - Graf kompatybilności + MRV + Priorytet #1"]
+    N_DECISION_WINDOW["03.5 Okno decyzyjne 48h (Nd 19:00 – Wt 19:00) - Uczciwe dla pracy zmianowej"]
+    N_UNMATCHED["03.6 Brak pary w tym rzucie - Złota Opaska: Priorytet #1 za tydzień"]
+    N_NEUTRAL_CLOSE["03.7 Zbiorcze neutralne zamknięcie (Wt 19:00) - Brak upokarzającego odrzucenia"]
+  end
+
+  subgraph P4["04 Czat (2 Stany), Spotkanie i Spór"]
+    N_CHAT_PLAN["04.1 Czat — Stan 1: Ustalamy - Max 2 wątki | 48h ciszy | sufit 7 dni"]
+    N_CHAT_BOOKED["04.2 Czat — Stan 2: Umówieni - Timer 48h spauzowany | darmowe odwołanie"]
+    N_CHAT_END["04.3 Zamknięcie wątku - Zwolnienie miejsca w limicie 2 rozmów"]
+    N_MEETING["04.4 Spotkanie na żywo - BLE / rotujący PIN | ZERO przymusowego timera"]
+    N_DISPUTE_GPS["04.5 Protokół sporu (Nieobecność) - 2 lokalne testy GPS (150m, odstęp 10 min)"]
+    N_FEEDBACK["04.6 Prywatny feedback po kawie - Zero publicznych gwiazdek z Ubera"]
+    N_FREEZE_14["04.7 Zamrożenie konta na 14 dni - Walutą jest czas, nie kaucja"]
+  end
+
+  subgraph P5["05 Pożegnanie, Hibernacja i +2"]
+    N_EXIT_CHOICE["05.1 Usunięcie konta — wybór - Samodzielne wyjście vs Wychodzimy razem"]
+    N_PARTNER_CONFIRM["05.2 Potwierdzenie drugiej strony (7 dni) - Podwójny uścisk dłoni do licznika"]
+    N_SOLO_DELETE["05.3 Zwykłe usunięcie konta - Kasowanie danych, licznik bez zmian"]
+    N_HIBERNATION["05.4 30-dniowa hibernacja pary - Weryfikacja przed efektem bumerangu"]
+    N_COUNTER_PLUS2(["05.5 Globalny Licznik +2 - Trwałe usunięcie + sukces aplikacji"])
+  end
+
+  N_START -->|"Mam kod zaproszenia"| N_INVITE
+  N_START -->|"Już mam konto"| N_LOGIN_CHOICE
+  N_INVITE -->|"Kod ważny (rezerwacja)"| N_SMS_HMAC
+  N_SMS_HMAC -->|"OTP ok / brak duplikatu"| N_SETUP_CONSENT
+  N_SMS_HMAC -->|"phoneHash zbanowany"| N_BLOCKED_FROZEN
+  N_SETUP_CONSENT -->|"Konto + Passkey gotowe"| N_PROFILE
+  N_PROFILE -->|"Profil gotowy"| N_AIRLOCK_CHECK
+  N_LOGIN_CHOICE -->|"Ten sam telefon"| N_PASSKEY_LOGIN
+  N_LOGIN_CHOICE -->|"Nowy telefon"| N_RECOVERY_SMS
+  N_PASSKEY_LOGIN -->|"Passkey poprawny"| N_ACCOUNT_STATE
+  N_RECOVERY_SMS -->|"HMAC + OTP ok"| N_ACCOUNT_STATE
+  N_ACCOUNT_STATE -.->|"W trakcie hibernacji 30d"| N_ABORT_HIB
+  N_ACCOUNT_STATE -->|"Ban lub kara 14 dni"| N_BLOCKED_FROZEN
+  N_ACCOUNT_STATE -->|"W kolejce śluzy"| N_WAITLIST
+  N_ACCOUNT_STATE -->|"Aktywne konto / Czat"| N_ACTIVE_POOL
+  N_ABORT_HIB -.->|"Anulowano +2 -> powrót"| N_ACTIVE_POOL
+  N_AIRLOCK_CHECK -->|"Proporcja ok (<= 55:45)"| N_ACTIVE_POOL
+  N_AIRLOCK_CHECK -.->|"Nadwyżka -> kolejka"| N_WAITLIST
+  N_WAITLIST -->|"Wyrównanie / zaproszenie aktywne"| N_ACTIVE_POOL
+  N_ACTIVE_POOL -->|"Piątek 18:00 (< 2 wątki)"| N_CHECKIN
+  N_CHECKIN -->|"Tak, wchodzę"| N_DIAGNOSTICS
+  N_CHECKIN -.->|"Pauza na tydzień"| N_PAUSE
+  N_PAUSE -.->|"Kolejny piątek"| N_CHECKIN
+  N_DIAGNOSTICS -->|"Nd 19:00 (ew. korekta wieku/km)"| N_SUNDAY_DROP
+  N_SUNDAY_DROP -->|"1 mocna para"| N_DECISION_WINDOW
+  N_SUNDAY_DROP -.->|"Brak pasującej pary"| N_UNMATCHED
+  N_UNMATCHED -.->|"Priorytet #1 na następną nd"| N_CHECKIN
+  N_DECISION_WINDOW -->|"Obustronne Tak"| N_CHAT_PLAN
+  N_DECISION_WINDOW -.->|"Brak zgody / upływ 48h"| N_NEUTRAL_CLOSE
+  N_NEUTRAL_CLOSE -.->|"Priorytet #1 (dla klikającego Tak)"| N_CHECKIN
+  N_CHAT_PLAN -->|"Ustalono termin i okolicę"| N_CHAT_BOOKED
+  N_CHAT_PLAN -.->|"48h ciszy / 7 dni / Zakończ z klasą"| N_CHAT_END
+  N_CHAT_BOOKED -->|"Dzień spotkania (timer pauza)"| N_MEETING
+  N_CHAT_BOOKED -.->|"Odwołano >= 3h przed (0 kar)"| N_CHAT_END
+  N_CHAT_END -->|"Slot zwolniony"| N_ACTIVE_POOL
+  N_MEETING -->|"Powitanie BLE / PIN (odbyte)"| N_FEEDBACK
+  N_MEETING -->|"Brak drugiej osoby (+10 min)"| N_DISPUTE_GPS
+  N_DISPUTE_GPS -->|"A=dotarł, B=nie (kara dla B)"| N_FREEZE_14
+  N_DISPUTE_GPS -.->|"Oboje fałsz (brak kary)"| N_CHAT_END
+  N_FREEZE_14 -->|"Po upływie 14 dni"| N_ACTIVE_POOL
+  N_FEEDBACK -->|"Zaiskrzyło -> wychodzimy!"| N_EXIT_CHOICE
+  N_FEEDBACK -->|"Szukam dalej (bez gwiazdek)"| N_ACTIVE_POOL
+  N_EXIT_CHOICE -->|"Wychodzimy razem"| N_PARTNER_CONFIRM
+  N_EXIT_CHOICE -->|"Odchodzę sam"| N_SOLO_DELETE
+  N_PARTNER_CONFIRM -->|"Obie strony potwierdziły (<= 7d)"| N_HIBERNATION
+  N_PARTNER_CONFIRM -.->|"Brak potwierdzenia w 7 dni"| N_SOLO_DELETE
+  N_HIBERNATION -->|"30 dni bez powrotu"| N_COUNTER_PLUS2
+  N_HIBERNATION -.->|"Logowanie przed 30 dniem -> przerwij!"| N_LOGIN_CHOICE
+
 ## 🚧 Backlog / Kolejne kroki w repozytorium
 
 - [ ] **Nazwa i licencja:** Wybór finalnej nazwy projektu i licencji Open Source (rekomendowana `AGPL-3.0`, aby nikt nie mógł zamknąć kodu za paywallem).
