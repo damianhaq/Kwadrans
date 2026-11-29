@@ -108,4 +108,60 @@ Ekran startowy wyświetla krótki opis pomysłu, globalny licznik utraconych kon
 * **Diagnostyka filtrów (Nd 12:00 – Nd 19:00):** Próbny skan wyłącznie na zamkniętej liście obecności. Ostrzeżenie o zbyt wąskiej puli dotyczy **wyłącznie filtrów numerycznych (wiek, promień km)** — nigdy wartości życiowych.
 * **Niedzielny Rzut (Nd 19:00):** Otwartoźródłowy silnik buduje ważony graf obustronnej kompatybilności (twarde filtry jako krawędzie dopuszczalne, wspólne pasje i preferencje jako wagi) i przydziela maksymalnie 1 parę na osobę.
 * **Pusta niedziela:** Uczciwy komunikat o braku mocnego dopasowania w tym tygodniu + przyznanie flagi **Priorytet #1** na kolejne losowanie.
-* **Okno decyzyjne 48h (Nd
+* **Okno decyzyjne 48h (Nd 19:00 – Wt 19:00):**
+  * Obustronne „Tak” -> natychmiastowe otwarcie czatu w pierwszym wolnym slocie (Slot 1 lub Slot 2).
+  * Jednostronne „Nie” -> ukrywane przed drugą stroną aż do Wtorku 19:00 (bufor godności), po czym para zamyka się neutralnym komunikatem identycznym jak przy braku odpowiedzi.
+  * 2 kolejne zignorowane rzuty po potwierdzonym check-inie -> automatyczne, bezkarne przełączenie konta w stan `PauzaUzytkownika`.
+
+## 5. Równoległy model 2 slotów czatu i pełny cykl życia rozmowy
+
+Wnętrze aplikacji (`AktywnyWSystemie`) działa jako **maszyna równoległa o 3 niezależnych torach**: `CyklTygodniowy`, `CzatSlot1` oraz `CzatSlot2`.
+
+### Zasada limitu 2 slotów (Blokada 3. niedzieli)
+* W jedną niedzielę użytkownik otrzymuje maksymalnie 1 parę. Dwa równoległe czaty powstają wyłącznie przez nałożenie się dwóch kolejnych niedziel (np. gdy kawa z Niedzieli #1 jest umówiona za 10 dni).
+* **Automatyczny hamulec (Blokada 2/2):** Gdy oba sloty (`2/2`) są zajęte, `CyklTygodniowy` automatycznie przechodzi w stan `BlokadaTrzeciejNiedzieli` i blokuje wejście w kolejne losowanie. W sekundzie zwolnienia dowolnego slotu blokada znika samoczynnie.
+
+### Cztery etapy życia pojedynczego slotu czatu
+1. **`Ustalamy` (dogadywanie terminu):**
+   * Zegar bezczynności: **48 godzin pełnej ciszy** automatycznie zamyka czat.
+   * Twardy limit etapu: **maksymalnie 7 dni** na ustalenie daty spotkania (chroni przed wiecznym pisaniem bez spotkania).
+   * Przycisk **`Zakończ z klasą`**: natychmiastowe, uprzejme zamknięcie wątku i zwolnienie slotu.
+2. **`Umówieni` (zaklepana kawa):**
+   * Po obustronnym zatwierdzeniu daty, godziny i okolicy **oba zegary (48h i 7 dni) zostają zapauzowane**.
+   * Darmowe odwołanie lub przełożenie możliwe jest do **3 godzin przed terminem** (zero kar).
+   * **Weryfikacja przy stoliku:** Obie osoby wpisują na żywo krótki, 4-cyfrowy kod powitania -> przejście do `PoSpotkaniu`.
+   * **Protokół sporu (No-show):** Odblokowuje się 10 minut po czasie spotkania. Zamiast śledzenia po stronie serwera, telefon wykonuje lokalnie **2 sprawdzenia GPS w odstępie 10 minut** w promieniu 150 m od ustalonej okolicy (zabezpieczenie przed oszustwem „przejazd tramwajem obok lokalu”). Potwierdzone wystawienie zamyka sporny czat i nakłada na sprawcę **`Zamrozenie14Dni`** wyłącznie na torze `CyklTygodniowy` — **nie zamyka** ewentualnego drugiego, uczciwie prowadzonego czatu w drugim slocie.
+3. **`PoSpotkaniu` (po kawie):**
+   * Brak presji 48h — naturalne przejście do spotkań w świecie rzeczywistym (często przeniesienie na komunikatory zewnętrzne).
+   * Dostępne akcje: `Nie zaskoczyło` (zwolnienie slotu) lub `Wychodzimy stąd razem`.
+4. **`PrzegladPo14Dniach` (łatka przeciw „Czatom-Zombie”):**
+   * Wyzwalany po **14 dniach kompletnej ciszy** w stanie `PoSpotkaniu`.
+   * Dyskretne pytanie z 3 wyborami: (1) *Wciąż się spotykamy* (reset na kolejne 14 dni + sugestia włączenia pauzy), (2) *Zwalniam miejsce* (ciche zamknięcie bez niezręcznego powiadomienia dla drugiej strony), (3) *To jest to — zamykamy konta razem* (start procedury `+2`).
+   * **Auto-archiwizacja:** Ignorowanie przeglądu przez kolejne **7 dni** (21 dni ciszy łącznie) automatycznie archiwizuje wątek i odblokowuje slot.
+
+## 6. Zamykanie kont, Hibernacja 30 dni i stany końcowe
+
+| Stan końcowy / przejściowy | Mechanizm i warunek wejścia | Wpływ na dane i licznik |
+|---|---|---|
+| **`CzekaNaPotwierdzenie7Dni`** | Podwójny uścisk dłoni: pierwsza osoba klika „Wychodzimy razem”, druga ma 7 dni na prywatne potwierdzenie. | Brak potwierdzenia w 7 dni -> konto inicjatora trafia do `KontoUsunieteSolo` (zero nabijania licznika). |
+| **`Hibernacja30Dni`** | Obie strony potwierdziły wspólne wyjście. Konta znikają z puli na 30 dni kwarantanny. | Powrót którejkolwiek osoby przed upływem 30 dni przerywa hibernację i anuluje `+2`. |
+| **`UsunieteLicznikPlus2`** | Minęło pełne 30 dni hibernacji bez powrotu obu stron. | Trwałe skasowanie wszystkich danych pary; Globalny Licznik Utraconych Kont rośnie o **`+2`**. |
+| **`KontoUsunieteSolo`** | Samodzielne usunięcie konta w dowolnym momencie (prawo RODO). | Natychmiastowe, trwałe usunięcie danych i zamknięcie otwartych wątków; licznik bez zmian. |
+| **`BanPermanentny`** | Potwierdzone zgłoszenie poważnego nadużycia (nękanie, spam, oszustwo). | Usunięcie profilu; w bazie pozostaje wyłącznie zablokowany `phoneHash`, by uniemożliwić powrót z tym samym numerem. |
+
+## 7. Granice MVP (Pilot w Poznaniu)
+
+Aby dowieźć pierwszą działającą wersję bez przeinwestowania czasu, sztywno rozdzielamy zakres prac:
+
+* **Wchodzi do MVP (v1.0):** PWA w przeglądarce, rejestracja kodem zaproszenia + SMS (RAM HMAC) + Passkey, surowe zdjęcie WebRTC + 20s głosówki, Śluza 1:1, cykl weekendowy (check-in, diagnostyka wieku/km, niedzielny rzut, 48h okno), 2 sloty czatu (Ustalamy, Umówieni, 4-cyfrowy kod przy stoliku, PoSpotkaniu, cichy przegląd 14 dni), protokół sporu GPS, 30-dniowa hibernacja i licznik `+2`.
+* **Świadomie wycięte (na v2.0 lub nigdy):** Natywne aplikacje iOS/Android w sklepach, potwierdzanie spotkań przez NFC, zaawansowany czat (wysyłanie zdjęć, GIF-ów, reakcji), obsługa wielu miast przed zweryfikowaniem działania algorytmu w Poznaniu.
+
+## 8. Mapa drogowa projektu
+
+* [x] Definicja założeń, modelu non-profit i licencji AGPL-3.0
+* [x] Audyt luk bezpieczeństwa, prywatności (RAM HMAC, Passkey, RODO) i psychologii (48h, czat-zombie, brak dogrywki)
+* [x] Interaktywna mapa przepływu (`flow.html`), diagramy Mermaid (`FLOW.md`) oraz żywa maszyna stanów w [Stately Studio](https://editor.stately.ai/m/BCC5pLpjRESx6eKEoGMZug)
+* [ ] Projekt schematu relacyjnej bazy danych (tabele, relacje, indeksy)
+* [ ] Symulacja populacyjna (300 wirtualnych użytkowników w Poznaniu przez 52 niedziele — testy śluzy 1:1 i algorytmu ważonego)
+* [ ] Implementacja backendu (auth SMS/Passkey, silnik niedzielnego rzutu, obsługa stanów czatu)
+* [ ] Implementacja minimalistycznego frontendu PWA i testy pilotażowe w Poznaniu
