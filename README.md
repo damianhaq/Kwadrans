@@ -129,6 +129,7 @@ Koniec z całodobowym swipowaniem. Aplikacja działa w spokojnym, przewidywalnym
 
 ---
 
+```mermaid
 flowchart LR
 
   subgraph P1["01 Start, Rejestracja i Logowanie"]
@@ -227,6 +228,7 @@ flowchart LR
   N_PARTNER_CONFIRM -.->|"Brak potwierdzenia w 7 dni"| N_SOLO_DELETE
   N_HIBERNATION -->|"30 dni bez powrotu"| N_COUNTER_PLUS2
   N_HIBERNATION -.->|"Logowanie przed 30 dniem -> przerwij!"| N_LOGIN_CHOICE
+```
 
 ## 🚧 Backlog / Kolejne kroki w repozytorium
 
