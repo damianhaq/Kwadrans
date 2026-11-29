@@ -1,244 +1,166 @@
-# 🚪 [Nazwa robocza] — Aplikacja randkowa zaprojektowana, by tracić użytkowników
+# [Nazwa Projektu] — Etyczna aplikacja randkowa non-profit (Pilot: Poznań)
 
-> **Status:** Koncepcja & Specyfikacja MVP (po audycie luk logicznych)  
-> **Model:** Non-profit & Open Source (docelowo PWA — bez sklepów Apple/Google na start)  
-> **Miasto pilotażowe:** Poznań (24–35 lat, próg startowy: 250–300 osób)  
-> **Główna metryka sukcesu:** Liczba kont, które zniknęły z bazy, bo ludzie się odnaleźli.
+**Aplikacja randkowa stworzona po to, żebyś jak najszybciej ją usunął.**  
+Zero reklam. Zero abonamentów. Zero uzależniającego przesuwania profili. Otwarty kod na licencji AGPL-3.0.
 
 ---
 
-## 🎯 Manifest — dlaczego ten projekt powstaje?
+### Szybka nawigacja po repozytorium
 
-Dzisiejszy rynek aplikacji randkowych jest zepsuty nie przez brak technologii, lecz przez **konflikt interesów wpisany w model biznesowy**. Komercyjne platformy zarabiają na subskrypcjach, boostach i czasie spędzonym przed ekranem. Jeśli połączą dwie osoby w tydzień, tracą dwóch płacących klientów.
+* [Część 1: O co w tym chodzi (dla ludzi)](#część-1-dla-ludzi--o-co-w-tym-chodzi)
+* [Część 2: Specyfikacja techniczna i architektura (dla twórcy i programistów)](#część-2-dokumentacja-techniczna--punkt-odniesienia)
+* [Graf przepływu w formacie Mermaid (widok bezpośrednio na GitHubie)](./FLOW.md)
+* [Interaktywna mapa wszystkich ścieżek (plik HTML do otwarcia w przeglądarce)](./flow.html)
+* [Licencja AGPL-3.0](./LICENSE)
 
-Ten projekt wywraca założenie do góry nogami. Jest budowany jako **narzędzie użyteczności publicznej (jak Wikipedia czy Signal)** — bez reklam, paywalli, ciemnych wzorców (dark patterns) i inwestorów oczekujących wzrostu retencji. Jedynym celem systemu jest jak najskuteczniejsze wyprowadzenie ludzi z aplikacji do prawdziwego życia.
-
----
-
-## 📉 Główna metryka: Globalny Licznik Utraconych Kont
-
-Zamiast chwalić się milionami uwięzionych w bazie profili, strona główna projektu eksponuje jedną liczbę: **ile kont aplikacja już straciła**.
-
-### Zasady anty-ściemowe (jak naliczamy +2)
-* **Obustronne potwierdzenie (okno 7 dni):** Gdy pierwsza osoba przy usuwaniu konta wskaże, że odchodzi razem ze sparowaną wcześniej osobą, licznik jeszcze nie drga. Druga osoba otrzymuje dyskretne potwierdzenie. Jeśli nie potwierdzi w ciągu 7 dni — pierwsze konto po prostu znika, bez podbijania statystyk.
-* **30-dniowa hibernacja (filtr „jednej udanej kawy”):** Po obustronnym potwierdzeniu oba konta przechodzą w 30-dniowe uśpienie. Globalny licznik rośnie o `+2` dopiero po 30 dniach nieobecności obu stron.
-* **Kontekst czasowy:** W trakcie pilotażu na stronie głównej widoczny jest pasek postępu do startu (np. *248/300 osób gotowych na Niedzielę Zero*), a po starcie licznik utraconych kont wraz z datą uruchomienia projektu.
+*(Uwaga: upewnij się, że pliki `FLOW.md` oraz `flow.html` leżą w głównym folderze repozytorium obok `README.md`. Po włączeniu GitHub Pages możesz podmienić link do `flow.html` na pełny adres strony, żeby każdy mógł kliknąć mapę jednym ruchem.)*
 
 ---
 
-## 🔐 Weryfikacja tożsamości i minimalizacja danych (MVP)
+# Część 1: Dla ludzi — o co w tym chodzi
 
-Zasada **jeden człowiek = jedno konto** w wariancie tanim, realnym dla małego projektu w Polsce i bezpiecznym pod kątem RODO (bez integracji z mObywatelem na starcie):
+Dzisiejsze aplikacje randkowe mają jedną fundamentalną wadę w swoim modelu biznesowym: **zarabiają pieniądze tylko wtedy, kiedy jesteś samotny**. Jeśli znajdziesz kogoś wartościowego i usuniesz aplikację, firma traci klienta. Dlatego komercyjne platformy projektuje się jak kasyna — z nieskończonym przewijaniem, płatnymi pakietami widoczności i algorytmami, które dawkują uwagę tak, żebyś wracał codziennie.
 
-1. **Bramka z kodem zaproszenia:** Zapobiega kosztownemu spamowaniu SMS-ami przez boty; kod zużywa się atomowo dopiero po pomyślnej weryfikacji.
-2. **Polski numer komórkowy (`+48`) + ślepy skrót HMAC w RAM:**
-   * Polskie karty SIM są rejestrowane na PESEL, co na starcie odcina zagraniczne farmy botów (z dodatkową blokadą numerów VoIP/stacjonarnych).
-   * Serwer przetwarza surowy numer wyłącznie w pamięci RAM: liczy jednokierunkowy skrót `HMAC-SHA256(numer, PEPPER)` z tajnym kluczem przechowywanym poza bazą danych, wysyła 6-cyfrowy kod OTP (ważny 5 minut, max 3 próby w Redisie) i **natychmiast usuwa surowy numer z pamięci**.
-   * W bazie danych zapisywany jest wyłącznie `phoneHash` — pozwala to wykrywać multikonta, pilnować banów i odzyskiwać konto na nowym telefonie, nie przechowując numerów telefonów.
-3. **Passkeys (WebAuthn) na co dzień:** Zaraz po rejestracji użytkownik podpina logowanie odciskiem palca / twarzą w telefonie, dzięki czemu projekt nie ponosi kosztów SMS przy kolejnych logowaniach.
-4. **Profil anty-iluzoryczny bez pułapek biometrii:**
-   * **1 surowe zdjęcie** wykonane na żywo aparatem wewnątrz aplikacji (WebRTC, bez możliwości wgrania starej fotki z galerii), odświeżane co 6 miesięcy. Serwer automatycznie usuwa metadane EXIF (w tym GPS). Zdjęcie służy wyłącznie ludziom — **brak skanowania twarzy i biometrii** (unikanie art. 9 RODO).
-   * **20-sekundowa notatka głosowa** (z podpowiedziami tematu na ekranie).
-   * **Twarde filtry życiowe w tle** (wiek, dystans, palenie, stosunek do dzieci, cel relacji) — sprzeczności odsiewane są obustronnie, zanim ktokolwiek się zobaczy.
-5. **Ścieżka rozwoju (po pilotażu):** Opcjonalna, darmowa weryfikacja czipu **e-Dowodu / paszportu przez NFC** (standard ICAO 9303) w pamięci RAM jako złoty standard dla osób bez zaproszenia.
+Ten projekt odwraca te zasady do góry nogami. Jest tworzony hobbystycznie, non-profit (utrzymywany wyłącznie z dobrowolnych datków na serwer) i jako otwarte oprogramowanie. Naszą jedyną miarą sukcesu na stronie startowej nie jest liczba aktywnych użytkowników, lecz **Globalny Licznik Utraconych Kont** — czyli liczba osób, które naprawdę się poznały i wspólnie zamknęły swoje profile.
 
----
+## Jak to działa w 6 prostych krokach
 
-## ⚖️ Śluza 1:1 i system zaproszeń (Web of Trust)
+1. **Wchodzisz przez zaproszenie.** Na starcie aplikacja działa lokalnie w Poznaniu i jest zamknięta na kody od znajomych. Dzięki temu w środku nie ma botów, masowego spamu ani przypadkowych profili.
+2. **Prosty, prawdziwy profil.** Zamiast dziesięciu wyretuszowanych zdjęć z wakacji robisz jedno naturalne zdjęcie na żywo z aparatu oraz nagrywasz 20 sekund swojego głosu. Głos i naturalna twarz mówią o człowieku więcej niż najdłuższy opis.
+3. **Uczciwa kolejka 1:1 (Śluza).** Jeśli w danym momencie w aplikacji jest duża przewaga jednej płci, nowi użytkownicy czekają w jawnej kolejce z widocznym numerem. Zapobiega to sytuacji z typowych aplikacji, gdzie na sali jest pięćdziesięciu mężczyzn i pięć kobiet.
+4. **Jedna niedziela, jedno mocne dopasowanie.** Od poniedziałku do piątku aplikacja jest cicha — niczego nie przewijasz i nie tracisz czasu. W weekend potwierdzasz jednym kliknięciem, że masz w tym tygodniu czas na kawę, a w niedzielę o 19:00 dostajesz maksymalnie jedną, najlepiej dopasowaną osobę.
+5. **Spokojna decyzja bez presji.** Masz pełne 48 godzin (od niedzieli 19:00 do wtorku 19:00), żeby w spokoju odsłuchać głos i zdecydować, czy otwierasz rozmowę. Jeśli obie osoby powiedzą „Tak”, od razu otwiera się czat. Jeśli nie — we wtorek wieczorem karta zamyka się neutralnym komunikatem, bez przykrego poczucia natychmiastowego odrzucenia.
+6. **Krótki czat, prawdziwa kawa.** Czat nie służy do wielotygodniowego pisania, tylko do szybkiego umówienia spotkania w kawiarni. Możesz prowadzić maksymalnie dwie rozmowy naraz, żeby każda osoba dostawała realną uwagę.
 
-Aby uniknąć patologii znanej z komercyjnych aplikacji (zalew jednej płci i ucieczka drugiej), aplikacja działa jak przejrzysty zawór proporcji:
+## Tygodniowy rytm aplikacji
 
-* **Jawna śluza 55:45:** Każdy z zaproszeniem może od razu założyć profil, ale wejście z przedpokoju (`WAITLIST`) do aktywnej sali losowań (`ACTIVE`) następuje falami z zachowaniem maksymalnej proporcji ok. 55:45. Oczekujący widzą uczciwy, jawny licznik swojej pozycji w kolejce.
-* **Liczenie wyłącznie aktywnych graczy:** Śluza bierze pod uwagę wyłącznie osoby biorące udział w losowaniach z **ostatnich 2 niedziel**. Konta na dłuższej pauzie nie zatykają slotów proporcji (a po powrocie wchodzą z powrotem bez kolejki).
-* **Priorytetowe zaproszenia „pod prąd” (z bezpiecznikiem):** Każdy zweryfikowany użytkownik dostaje na start 3 kody zaproszeń. Zaproszenie osoby z płci aktualnie deficytowej pozwala obojgu przeskoczyć kolejkę — **ale bonus odpala się dopiero wtedy, gdy zaproszona osoba dokończy profil (zdjęcie + głos) i weźmie udział w swoim pierwszym niedzielnym rzucie** (blokada nadużyć typu „rejestracja zajętej znajomej na minutę”).
-* **Odpowiedzialność w łańcuchu:** Jeśli zaproszone osoby dostają bany lub notoryczne zamrożenia za ghosting, kranik z nowymi kodami dla zapraszającego zostaje zakręcony.
-
----
-
-## 🗓️ Rytm tygodnia i silnik dopasowań
-
-Koniec z całodobowym swipowaniem. Aplikacja działa w spokojnym, przewidywalnym cyklu tygodniowym:
-
-| Czas | Zdarzenie | Jak to działa |
+| Kiedy | Co się dzieje | Po co to jest |
 |---|---|---|
-| **Pt 18:00 – Nd 12:00** | **Okno check-inu** | Jednym kliknięciem potwierdzasz: *„Wchodzę w ten tydzień”* lub *„Pauza”*. Wyklucza parowanie z osobami na wyjeździe lub chorymi. |
-| **Nd 12:00** | **Diagnostyka filtrów (Prewencja)** | Dopiero po zamknięciu listy obecności silnik robi próbny skan sali. Jeśli czyjeś twarde filtry pasują do zbyt małej liczby osób, dostaje ostrzeżenie z 7-godzinnym zapasem na ewentualną korektę przed rzutem. |
-| **Nd 19:00** | **Niedzielny Rzut Główny** | Otwartoźródłowy silnik buduje ważony graf obustronnej kompatybilności i rozdaje po **1 mocnym dopasowaniu**. |
-| **Nd 19:00 – Pn 18:00** | **23-godzinny zegar decyzyjny** | Obie strony odsłuchują głos i klikają *„Otwórz rozmowę”* lub *„Nie tym razem”*. Brak obustronnej decyzji do Pn 18:00 zamyka parę neutralnym komunikatem (zero wiszenia w próżni). |
-| **Pn 19:00** | **Poniedziałkowa Dogrywka** | Drugie, mniejsze losowanie wyłącznie na **wolnej ławce rezerwowych** (pechowcy z niedzieli oraz osoby, które kliknęły „Tak”, ale druga strona nie odpowiedziała lub odrzuciła parę). |
+| **Pn – Pt 18:00** | Błoga cisza | Zero przewijania i uzależniania. Skupiasz się na życiu lub obecnej rozmowie. |
+| **Pt 18:00 – Nd 12:00** | Okno check-inu | Jednym kliknięciem potwierdzasz: „Wchodzę” albo „Pauza”. Nikt nie trafia na osoby na urlopie czy chore. |
+| **Nd 12:00 – Nd 19:00** | Cicha diagnostyka | System sprawdza, czy twoje filtry wieku lub odległości nie są zbyt wąskie, i daje 7 godzin na ewentualną poprawkę. |
+| **Nd 19:00** | Niedzielny Rzut | Otwarty algorytm dobiera po 1 mocnej parze. Jeśli dla kogoś zabrakło pary, dostaje priorytet numer jeden na kolejną niedzielę. |
+| **Nd 19:00 – Wt 19:00** | 48 godzin na decyzję | Tajne głosowanie. Oboje klikacie „Tak” — czat otwiera się od razu. W przeciwnym razie para wygasa neutralnie we wtorek. |
 
-### Logika silnika dopasowań (Open Source)
-* **Priorytet za pustą niedzielę (gwarancja kolejki):** Osoby, które tydzień temu nie dostały pary mimo rozsądnych filtrów, otrzymują ogromną wagę priorytetową i są parowane w pierwszej kolejności.
-* **Heurystyka niedoboru (MRV):** Wśród pozostałych system paruje najpierw osoby mające **najmniej pasujących kandydatów** w grafie, aby użytkownik z 20 opcjami nie „zjadł” jedynej pasującej pary komuś z 1 opcją.
-* **Miękkie dopasowanie:** Waga krawędzi uwzględnia wspólne tagi/pasje (Indeks Jaccarda), zbliżenie wiekowe, lekki bonus za potwierdzone wcześniej spotkania na żywo oraz drobny czynnik losowy przy remisach.
+## Nasz Manifest Etyczny (6 zasad, których nigdy nie złamiemy)
 
----
+* **Nigdy nie będziemy monetyzować samotności.** Brak paywalli, brak płatnych wyróżnień profilu, brak reklam i brak sprzedaży danych.
+* **Nigdy nie będziemy naciskać na twoje wartości.** Niedzielna diagnostyka może podpowiedzieć zmianę wyłącznie liczb (np. szerszy przedział wieku albo kilometrów). Aplikacja nigdy nie namówi cię do rezygnacji z twardych granic życiowych (np. podejścia do dzieci czy palenia).
+* **Żadnych „drugich lig” i nagród pocieszenia.** Świadomie zrezygnowaliśmy z dogrywek w poniedziałek, żeby nikt nie czuł się jak osoba dobrana z ławki rezerwowych. Każdy ma równe szanse w kolejną niedzielę.
+* **Ochrona godności przy odmowie.** Odrzucenia nie są wysyłane natychmiast po minucie — zbiorcze, neutralne zamknięcie po 48 godzinach oszczędza niepotrzebnych ciosów w samoocenę.
+* **Szanujemy ludzi bez biurowego grafiku.** Okno decyzyjne trwa pełne 48 godzin, żeby osoby na zmianach i dyżurach miały równe szanse.
+* **Prywatność wbudowana w fundamenty.** Nie przechowujemy twojego numeru telefonu, nie śledzimy twojej lokalizacji w tle, a logujesz się bezpiecznie odciskiem palca lub twarzą (Passkey), który nigdy nie opuszcza twojego telefonu.
 
-## 💬 Higiena rozmowy i spotkania na żywo
+## Licencja i otwartość
 
-* **Limit 2 aktywnych wątków:** Nie dostaniesz kolejnego dopasowania, dopóki nie zwolnisz slotu (zamknięcie wątku lub przejście do spotkania).
-* **Dwa stany rozmowy:**
-  1. **`Ustalamy`:** Działa automatyczne zamknięcie po **48 godzinach ciszy** oraz twardy sufit **7 dni na umówienie spotkania** (eliminacja niekończącego się pisania bez chęci wyjścia z domu).
-  2. **`Umówieni`:** Po wspólnym zatwierdzeniu terminu i przybliżonej okolicy spotkania licznik 48 godzin ciszy **pauzuje się** aż do dnia kawy (czat nie skasuje się sam przed randką).
-* **Przycisk „Zakończ z klasą”:** Pozwala bezboleśnie zamknąć wątek jednym kliknięciem z uprzejmym, ludzkim komunikatem zamiast znikania bez słowa.
-* **Zero przymusowego timera na randce (bezpieczeństwo przede wszystkim):** Aplikacja **nie wymusza** wysiedzenia określonego czasu przy stoliku. Każdy ma prawo wstać po 3 minutach bez żadnych kar, jeśli czuje się niekomfortowo.
-* **Prywatna weryfikacja obecności (bez śledzenia GPS):**
-  * **Start spotkania:** Pasywny „uścisk dłoni” telefonów przez **Bluetooth Low Energy (BLE)** (jednorazowy zaszyfrowany token pary). Plan awaryjny: krótki, rotujący **4-cyfrowy kod PIN / QR** wpisywany przy stoliku na przełamanie lodów.
-  * **Darmowe odwołanie:** Zawsze widoczny na górze czatu przycisk *„Odwołaj / przełóż”* — użyty do 3 godzin przed spotkaniem nie wiąże się z żadną karą.
-  * **Protokół sporu („kto kogo wystawił”):** Przycisk zgłoszenia nieobecności aktywuje się 10 minut po umówionej godzinie i wykonuje **lokalnie na telefonie dwa ciche sprawdzenia GPS w odstępie 10 minut** w promieniu ok. 150 m od ustalonego punktu (blokada „przejazdu tramwajem obok kawiarni”). Na serwer trafia wyłącznie wartość logiczna `dotarł: prawda/fałsz` — zero historii lokalizacji.
-* **Czas jako waluta odpowiedzialności:** Zniknięcie bez słowa lub potwierdzone niepojawienie się na umówionym spotkaniu skutkuje **14-dniowym zamrożeniem zweryfikowanego konta**.
-* **Prywatny feedback bez „gwiazdek z Ubera”:** Brak publicznych ocen. Po spotkaniu system pyta prywatnie o spójność profilu z rzeczywistością; powtarzające się sygnały (np. nieaktualne zdjęcie) skutkują cichą prośbą o aktualizację fotki.
+Kod projektu jest dostępny na licencji **AGPL-3.0**. W prostym tłumaczeniu oznacza to tarczę ochronną: każdy może zajrzeć do kodu i sprawdzić, czy algorytm jest uczciwy, ale żadna korporacja nie może po cichu skopiować tej aplikacji, dokleić do niej płatnych abonamentów i zamknąć zmian na własnym serwerze.
 
 ---
 
-## 🛡️ Rejestr załatanych luk logicznych (Audit Log)
+# Część 2: Dokumentacja techniczna — punkt odniesienia
 
-| Wykryta luka / przypadek brzegowy | Wdrożona poprawka architektoniczna |
-|---|---|
-| **1. Fałszywy alarm filtrów w sobotę o 19:01** | Zastąpienie jednego momentu oknem check-inu (pt 18:00 – nd 12:00); diagnostyka zbyt wąskich filtrów uruchamia się dopiero w niedzielę o 12:00. |
-| **2. Puste obietnice o „6 wolnych osobach” o 20:00** | Rozdzielenie diagnostyki: w niedzielę wieczorem liczymy wyłącznie wolną ławkę rezerwowych na poniedziałkową dogrywkę, albo uczciwie wskazujemy wzrost puli na kolejną niedzielę. |
-| **3. Czyściec po rzucie (jednostronne milczenie)** | Twardy zegar 23h na decyzję (do pn 18:00); osoba, która kliknęła „Tak” i została zignorowana, automatycznie trafia z priorytetem na poniedziałkową dogrywkę o 19:00. |
-| **4. Kasowanie czatu przed umówioną randką i „ping-pong co 47h”** | Wprowadzenie dwóch stanów czatu: `Ustalamy` (48h ciszy / max 7 dni) oraz `Umówieni` (pauza licznika ciszy do terminu spotkania). |
-| **5. Przejazd tramwajem obok kawiarni przy sporze GPS** | Dwa lokalne sprawdzenia bliskości w odstępie 10 minut po czasie startu + zawsze widoczny przycisk bezkarnego odwołania (do 3h przed). |
-| **6. Pauzujące konta zatykające śluzę 1:1** | Śluza przelicza proporcje wyłącznie na podstawie osób aktywnych w ostatnich 2 niedzielnych rzutach. |
-| **7. Przekręt na „zajętą znajomą” w zaproszeniach** | Bonus ominięcia kolejki aktywuje się dopiero po ukończeniu pełnego profilu przez zaproszoną osobę i jej udziale w pierwszym rzucie. |
+Ta sekcja stanowi pełną specyfikację logiki, bezpieczeństwa i maszyn stanów ustaloną przed wdrożeniem MVP. Wszystkie decyzje architektoniczne wynikają z założeń: **minimalizacja danych (RODO)**, **minimalizacja kosztów serwera i SMS** oraz **odporność na nadużycia i przypadki brzegowe**.
 
----
+## 1. Architektura i założenia technologiczne
 
-## 🚀 Strategia zimnego startu (Pilotaż: Poznań), budżet i prawo
+* **Format klienta:** PWA (Progressive Web App) w lekkim, czystym stacku (Vanilla HTML/CSS/JS lub minimalistyczny frontend). Pozwala całkowicie ominąć prowizje, opłaty deweloperskie i arbitralną cenzurę Apple App Store oraz Google Play.
+* **Hosting i backend:** Pojedynczy, niedrogi serwer VPS (koszt rzędu 20–30 zł/mies.), relacyjna baza danych (**PostgreSQL** lub **SQLite** na start) oraz **Redis** dla krótkotrwałych tokenów OTP (TTL 5 minut) i operacji w pamięci.
+* **Status prawny:** Projekt hobbystyczny, niekomercyjny (brak przychodu z działalności; dobrowolne datki wyłącznie na utrzymanie infrastruktury). Zgodność z RODO realizowana przez zasadę *Privacy by Design* i minimalizację gromadzonych danych.
+* **Wizualizacja i testowanie logiki:**
+  * Interaktywna mapa stanów: [`./flow.html`](./flow.html)
+  * Diagramy tekstowe na GitHuba: [`./FLOW.md`](./FLOW.md)
+  * Maszyna stanów weryfikowana w **Stately Studio (XState)** z rozbiciem na 3 równoległe tory (`CyklTygodniowy`, `CzatSlot1`, `CzatSlot2`).
 
-### Napełnianie basenu przed Niedzielą Zero
-* **Wąska grupa pilotażowa:** Poznań + 20 km, wiek 24–35 lat. Losowania startują dopiero po zebraniu **250–300 zweryfikowanych osób** (ok. 125–150 na płeć), co nawet po odrzuceniu 75% puli przez twarde filtry daje każdemu ponad 30 kompatybilnych kandydatów na start.
-* **Kanały rozsiewu za 0 zł:** Brak publikacji na technicznych forach/grupach IT na starcie (ryzyko zatkania śluzy). Start od „Kręgu Zero” (30–40 znajomych z naciskiem na kobiety), poznańskich miejsc offline (szkoły tańca, ścianki wspinaczkowe, grupy biegowe, planszówki, koła naukowe UAM/UEP/UMP) oraz minimalistycznych czarno-białych wlepek z kodem QR w kawiarniach specialty (Jeżyce, Łazarz, Wilda).
+## 2. Bezpieczeństwo, tożsamość i RODO
 
-### Szacunkowy koszt MVP (300 osób, wersja PWA)
-* **Domena `.pl`:** ok. 15–20 zł za pierwszy rok (SSL darmowy).
-* **Mały serwer VPS w Europie (aplikacja + baza + zdjęcia/audio < 200 MB):** ok. 20–30 zł / mies.
-* **Bramka SMS (ok. 10 gr / SMS, tylko przy rejestracji):** ok. 40–50 zł jednorazowego doładowania.
-* **Opłaty sklepów Apple / Google:** 0 zł (aplikacja webowa PWA dodawana do ekranu głównego).
-* **Łącznie:** ok. **60–70 zł na start** i **25–35 zł miesięcznie**.
+### Bramka wejścia (dwie ścieżki na ekranie startowym)
+Ekran startowy wyświetla manifest, globalny licznik utraconych kont oraz dokładnie dwa przyciski: **`Mam kod zaproszenia`** (rejestracja) oraz **`Już mam konto`** (logowanie).
 
-### Aspekty prawne i finansowanie
-* **Etap pilotażu (0 zł przychodu):** Projekt uruchamiany hobbystycznie przez osobę prywatną — **dobrowolne datki („kawa za wyjście”) pozostają wyłączone**, aby uniknąć kwestii podatkowych i działalności gospodarczej.
-* **4 podstawy RODO i bezpieczeństwa prawnego:**
-  1. Prosta, ludzka Polityka Prywatności (z danymi administratora, dedykowanym mailem i jasnym cyklem kasowania danych).
-  2. Zwięzły Regulamin (18+, zasady blokad, brak odpowiedzialności twórcy za zachowania w świecie realnym, ścieżka zgłaszania nadużyć).
-  3. **Osobny, dobrowolny checkbox zgody** na przetwarzanie preferowanej płci wyłącznie w celu dopasowania (ochrona w zakresie danych szczególnej kategorii / orientacji).
-  4. Zaakceptowane elektroniczne umowy powierzenia przetwarzania danych (DPA) u dostawcy serwera i bramki SMS (wybór bramki obsługującej osoby fizyczne bez NIP).
-* **Etap rozwoju (po pilotażu):** Rejestracja bezpłatnego **stowarzyszenia zwykłego** (min. 3 osoby) z własnym kontem i NIP — otwiera to drogę do jawnego modelu datków w stylu Wikipedii oraz ewentualnych integracji z instytucjami.
+### Rejestracja i ochrona portfela (RAM-only + HMAC)
+1. **Sprawdzenie kodu przed SMS:** System najpierw weryfikuje ważność jednorazowego kodu zaproszenia, zanim uruchomi płatną bramkę SMS (ochrona przed botami i drenowaniem budżetu).
+2. **Przetwarzanie numeru wyłącznie w RAM:** Numer telefonu nigdy nie trafia do logów ani bazy danych. W pamięci RAM wyliczany jest nieodwracalny skrót `HMAC-SHA256(numer, SECRET_PEPPER)` (gdzie `SECRET_PEPPER` przechowywany jest wyłącznie w zmiennych środowiskowych poza bazą).
+3. **Jednorazowy kod OTP:** 6-cyfrowy kod SMS zapisywany jest w Redisie z czasem życia **5 minut** i limitem **maksymalnie 3 prób**. Po poprawnej weryfikacji surowy numer jest natychmiast usuwany z RAM, a w bazie zapisywany jest wyłącznie skrót `phoneHash`.
+4. **Utworzenie Passkey (WebAuthn):** Bezpośrednio po weryfikacji SMS urządzenie generuje parę kluczy kryptograficznych (klucz prywatny w bezpiecznym module urządzenia, klucz publiczny na serwerze). Kolejne logowania kosztują **0 zł** i są z natury odporne na phishing (klucz jest powiązany z domeną).
+5. **Zgody RODO (3 osobne checkboxy):** (a) potwierdzenie ukończenia 18 lat, (b) akceptacja regulaminu i polityki prywatności, (c) wyraźna zgoda na przetwarzanie danych o preferencjach płci (dane szczególnej kategorii wg art. 9 RODO).
+6. **Media bez metadanych:** Zdjęcie profilowe robione jest na żywo z kamery przez WebRTC (brak wgrywania starych zdjęć z galerii), a backend automatycznie czyści wszystkie metadane **EXIF/GPS** przed zapisem. Głosówka ma sztywny limit 20 sekund.
 
----
+### Logowanie powracające, odzyskiwanie i Router Powrotu
+* **Standardowe logowanie:** Wyzwanie kryptograficzne (challenge-response) przez Passkey za 0 zł.
+* **Odzyskiwanie na nowym urządzeniu:** Użytkownik podaje numer -> serwer liczy `HMAC-SHA256` w RAM -> znajduje istniejący `phoneHash` -> wysyła 1 awaryjny SMS -> usuwa stary klucz publiczny i podpina nowy Passkey.
+* **Router Powrotu:** Po autoryzacji serwer kieruje użytkownika dokładnie do jego zapisanego stanu:
+  * `PrzedpokojSluza` (nadal w kolejce),
+  * `AktywnyWSystemie` (normalny dostęp),
+  * `Zamrozenie14Dni` (aktywna kara na nowe rzuty),
+  * `BanPermanentny` (odmowa dostępu),
+  * **Przerwanie hibernacji:** jeśli konto było w trakcie 30-dniowej hibernacji pary, logowanie natychmiast przerywa hibernację, **anuluje planowane `+2` do globalnego licznika** i przywraca konto do aktywnej puli.
 
-```mermaid
-flowchart TD
+## 3. Śluza proporcji 1:1 (`PrzedpokojSluza`)
 
-  subgraph P1["01 Start, Rejestracja i Logowanie"]
-    N_START["01.1 Ekran startowy i Manifest - Licznik utraconych kont / pilotaż 300 osób"]
-    N_INVITE["01.2 Kod zaproszenia - Bramka anty-bot i Web of Trust"]
-    N_LOGIN_CHOICE["01.3 Już mam konto (Logowanie) - Powrót zarejestrowanego użytkownika"]
-    N_SMS_HMAC["01.4 Numer +48 -> HMAC w RAM + OTP - Zero surowych numerów w bazie (RODO)"]
-    N_PASSKEY_LOGIN["01.5 Logowanie Passkey (WebAuthn) - Ten sam telefon: odcisk / twarz (0 zł)"]
-    N_RECOVERY_SMS["01.6 Nowy telefon (Odzyskanie SMS) - HMAC w RAM rozpoznaje stare konto"]
-    N_SETUP_CONSENT["01.7 Passkey i 3 ludzkie zgody - Atomowe utworzenie konta + RODO"]
-    N_ACCOUNT_STATE["01.8 Router stanu konta - Weryfikacja statusu po zalogowaniu"]
-    N_PROFILE["01.9 Profil anty-iluzoryczny - Kamera WebRTC + 20s głosu + filtry"]
-    N_ABORT_HIB["01.10 Przerwanie 30-dniowej hibernacji - Anulowanie planowanego +2 na liczniku"]
-    N_BLOCKED_FROZEN["01.11 Konto zablokowane / Zamrożone - Ban stały lub licznik kary 14 dni"]
-  end
+* **Liczenie aktywnej puli:** Proporcje płci nie są liczone ze wszystkich kont w bazie, lecz wyłącznie z użytkowników **aktywnych w ostatnich 2 niedzielach**. Osoby na pauzie dłuższej niż 2 tygodnie nie blokują miejsc w śluzie.
+* **Transparentność:** Użytkownik w przedpokoju widzi realne statystyki aktywnej puli oraz swoje miejsce w kolejce. W dowolnym momencie może się wylogować lub usunąć konto (RODO).
+* **System 3 zaproszeń z łatką anty-oszustwową:** Każda osoba w kolejce otrzymuje 3 kody zaproszeń. Zaproszenie osoby płci deficytowej pozwala obojgu przeskoczyć kolejkę, ale **dopiero w momencie, gdy zaproszona osoba dokończy pełny profil i faktycznie wejdzie do swojego pierwszego niedzielnego rzutu** (eliminuje rejestrowanie fikcyjnych kont znajomych „na chwilę”).
 
-  subgraph P2["02 Śluza 1:1 i Przedpokój"]
-    N_AIRLOCK_CHECK["02.1 Śluza proporcji 1:1 (max 55:45) - Liczy tylko aktywnych z ost. 2 rzutów"]
-    N_ACTIVE_POOL["02.2 Aktywna sala (Błoga cisza) - Zero swipowania, odliczanie do rzutu"]
-    N_WAITLIST["02.3 Przedpokój (Poczekalnia) - Jawny licznik + priorytet pod prąd"]
-  end
+## 4. Cykl tygodniowy i algorytm dopasowań
 
-  subgraph P3["03 Rytm Weekendu i Niedzielny Rzut"]
-    N_CHECKIN["03.1 Okno check-inu (Pt 18:00 – Nd 12:00) - Gotowość na tydzień + limit < 2 wątków"]
-    N_PAUSE["03.2 Pauza na ten tydzień - Konto śpi bez straty miejsca"]
-    N_DIAGNOSTICS["03.3 Diagnostyka filtrów (Nd 12:00) - Skan po zamknięciu listy (7h zapasu)"]
-    N_SUNDAY_DROP["03.4 Niedzielny Rzut Główny (Nd 19:00) - Graf kompatybilności + MRV + Priorytet #1"]
-    N_DECISION_WINDOW["03.5 Okno decyzyjne 48h (Nd 19:00 – Wt 19:00) - Uczciwe dla pracy zmianowej"]
-    N_UNMATCHED["03.6 Brak pary w tym rzucie - Złota Opaska: Priorytet #1 za tydzień"]
-    N_NEUTRAL_CLOSE["03.7 Zbiorcze neutralne zamknięcie (Wt 19:00) - Brak upokarzającego odrzucenia"]
-  end
+* **Brak poniedziałkowej dogrywki:** Usunięta świadomie na etapie audytu etycznego, by nie dzielić ludzi na pierwszą i drugą kategorię.
+* **Check-in (Pt 18:00 – Nd 12:00):** Wymagane jawne potwierdzenie gotowości na dany tydzień. Brak reakcji do Nd 12:00 automatycznie wyklucza z bieżącego rzutu bez kar.
+* **Diagnostyka filtrów (Nd 12:00 – Nd 19:00):** Próbny skan wyłącznie na zamkniętej liście obecności. Ostrzeżenie o zbyt wąskiej puli dotyczy **wyłącznie filtrów numerycznych (wiek, promień km)** — nigdy wartości życiowych.
+* **Niedzielny Rzut (Nd 19:00):** Otwartoźródłowy silnik buduje ważony graf obustronnej kompatybilności (twarde filtry jako krawędzie dopuszczalne, wspólne pasje i preferencje jako wagi) i przydziela maksymalnie 1 parę na osobę.
+* **Pusta niedziela:** Uczciwy komunikat o braku mocnego dopasowania w tym tygodniu + przyznanie flagi **Priorytet #1** na kolejne losowanie.
+* **Okno decyzyjne 48h (Nd 19:00 – Wt 19:00):**
+  * Obustronne „Tak” -> natychmiastowe otwarcie czatu w pierwszym wolnym slocie (Slot 1 lub Slot 2).
+  * Jednostronne „Nie” -> ukrywane przed drugą stroną aż do Wtorku 19:00 (bufor godności), po czym para zamyka się neutralnym komunikatem identycznym jak przy braku odpowiedzi.
+  * 2 kolejne zignorowane rzuty po potwierdzonym check-inie -> automatyczne, bezkarne przełączenie konta w stan `PauzaUzytkownika`.
 
-  subgraph P4["04 Czat (2 Stany), Spotkanie i Spór"]
-    N_CHAT_PLAN["04.1 Czat — Stan 1: Ustalamy - Max 2 wątki | 48h ciszy | sufit 7 dni"]
-    N_CHAT_BOOKED["04.2 Czat — Stan 2: Umówieni - Timer 48h spauzowany | darmowe odwołanie"]
-    N_CHAT_END["04.3 Zamknięcie wątku - Zwolnienie miejsca w limicie 2 rozmów"]
-    N_MEETING["04.4 Spotkanie na żywo - BLE / rotujący PIN | ZERO przymusowego timera"]
-    N_DISPUTE_GPS["04.5 Protokół sporu (Nieobecność) - 2 lokalne testy GPS (150m, odstęp 10 min)"]
-    N_FEEDBACK["04.6 Prywatny feedback po kawie - Zero publicznych gwiazdek z Ubera"]
-    N_FREEZE_14["04.7 Zamrożenie konta na 14 dni - Walutą jest czas, nie kaucja"]
-  end
+## 5. Równoległy model 2 slotów czatu i pełny cykl życia rozmowy
 
-  subgraph P5["05 Pożegnanie, Hibernacja i +2"]
-    N_EXIT_CHOICE["05.1 Usunięcie konta — wybór - Samodzielne wyjście vs Wychodzimy razem"]
-    N_PARTNER_CONFIRM["05.2 Potwierdzenie drugiej strony (7 dni) - Podwójny uścisk dłoni do licznika"]
-    N_SOLO_DELETE["05.3 Zwykłe usunięcie konta - Kasowanie danych, licznik bez zmian"]
-    N_HIBERNATION["05.4 30-dniowa hibernacja pary - Weryfikacja przed efektem bumerangu"]
-    N_COUNTER_PLUS2(["05.5 Globalny Licznik +2 - Trwałe usunięcie + sukces aplikacji"])
-  end
+Wnętrze aplikacji (`AktywnyWSystemie`) działa jako **maszyna równoległa o 3 niezależnych torach**: `CyklTygodniowy`, `CzatSlot1` oraz `CzatSlot2`.
 
-  N_START -->|"Mam kod zaproszenia"| N_INVITE
-  N_START -->|"Już mam konto"| N_LOGIN_CHOICE
-  N_INVITE -->|"Kod ważny (rezerwacja)"| N_SMS_HMAC
-  N_SMS_HMAC -->|"OTP ok / brak duplikatu"| N_SETUP_CONSENT
-  N_SMS_HMAC -->|"phoneHash zbanowany"| N_BLOCKED_FROZEN
-  N_SETUP_CONSENT -->|"Konto + Passkey gotowe"| N_PROFILE
-  N_PROFILE -->|"Profil gotowy"| N_AIRLOCK_CHECK
-  N_LOGIN_CHOICE -->|"Ten sam telefon"| N_PASSKEY_LOGIN
-  N_LOGIN_CHOICE -->|"Nowy telefon"| N_RECOVERY_SMS
-  N_PASSKEY_LOGIN -->|"Passkey poprawny"| N_ACCOUNT_STATE
-  N_RECOVERY_SMS -->|"HMAC + OTP ok"| N_ACCOUNT_STATE
-  N_ACCOUNT_STATE -.->|"W trakcie hibernacji 30d"| N_ABORT_HIB
-  N_ACCOUNT_STATE -->|"Ban lub kara 14 dni"| N_BLOCKED_FROZEN
-  N_ACCOUNT_STATE -->|"W kolejce śluzy"| N_WAITLIST
-  N_ACCOUNT_STATE -->|"Aktywne konto / Czat"| N_ACTIVE_POOL
-  N_ABORT_HIB -.->|"Anulowano +2 -> powrót"| N_ACTIVE_POOL
-  N_AIRLOCK_CHECK -->|"Proporcja ok (<= 55:45)"| N_ACTIVE_POOL
-  N_AIRLOCK_CHECK -.->|"Nadwyżka -> kolejka"| N_WAITLIST
-  N_WAITLIST -->|"Wyrównanie / zaproszenie aktywne"| N_ACTIVE_POOL
-  N_ACTIVE_POOL -->|"Piątek 18:00 (< 2 wątki)"| N_CHECKIN
-  N_CHECKIN -->|"Tak, wchodzę"| N_DIAGNOSTICS
-  N_CHECKIN -.->|"Pauza na tydzień"| N_PAUSE
-  N_PAUSE -.->|"Kolejny piątek"| N_CHECKIN
-  N_DIAGNOSTICS -->|"Nd 19:00 (ew. korekta wieku/km)"| N_SUNDAY_DROP
-  N_SUNDAY_DROP -->|"1 mocna para"| N_DECISION_WINDOW
-  N_SUNDAY_DROP -.->|"Brak pasującej pary"| N_UNMATCHED
-  N_UNMATCHED -.->|"Priorytet #1 na następną nd"| N_CHECKIN
-  N_DECISION_WINDOW -->|"Obustronne Tak"| N_CHAT_PLAN
-  N_DECISION_WINDOW -.->|"Brak zgody / upływ 48h"| N_NEUTRAL_CLOSE
-  N_NEUTRAL_CLOSE -.->|"Priorytet #1 (dla klikającego Tak)"| N_CHECKIN
-  N_CHAT_PLAN -->|"Ustalono termin i okolicę"| N_CHAT_BOOKED
-  N_CHAT_PLAN -.->|"48h ciszy / 7 dni / Zakończ z klasą"| N_CHAT_END
-  N_CHAT_BOOKED -->|"Dzień spotkania (timer pauza)"| N_MEETING
-  N_CHAT_BOOKED -.->|"Odwołano >= 3h przed (0 kar)"| N_CHAT_END
-  N_CHAT_END -->|"Slot zwolniony"| N_ACTIVE_POOL
-  N_MEETING -->|"Powitanie BLE / PIN (odbyte)"| N_FEEDBACK
-  N_MEETING -->|"Brak drugiej osoby (+10 min)"| N_DISPUTE_GPS
-  N_DISPUTE_GPS -->|"A=dotarł, B=nie (kara dla B)"| N_FREEZE_14
-  N_DISPUTE_GPS -.->|"Oboje fałsz (brak kary)"| N_CHAT_END
-  N_FREEZE_14 -->|"Po upływie 14 dni"| N_ACTIVE_POOL
-  N_FEEDBACK -->|"Zaiskrzyło -> wychodzimy!"| N_EXIT_CHOICE
-  N_FEEDBACK -->|"Szukam dalej (bez gwiazdek)"| N_ACTIVE_POOL
-  N_EXIT_CHOICE -->|"Wychodzimy razem"| N_PARTNER_CONFIRM
-  N_EXIT_CHOICE -->|"Odchodzę sam"| N_SOLO_DELETE
-  N_PARTNER_CONFIRM -->|"Obie strony potwierdziły (<= 7d)"| N_HIBERNATION
-  N_PARTNER_CONFIRM -.->|"Brak potwierdzenia w 7 dni"| N_SOLO_DELETE
-  N_HIBERNATION -->|"30 dni bez powrotu"| N_COUNTER_PLUS2
-  N_HIBERNATION -.->|"Logowanie przed 30 dniem -> przerwij!"| N_LOGIN_CHOICE
-```
+### Zasada limitu 2 slotów (Blokada 3. niedzieli)
+* W jedną niedzielę użytkownik otrzymuje maksymalnie 1 parę. Dwa równoległe czaty powstają wyłącznie przez nałożenie się dwóch kolejnych niedziel (np. gdy kawa z Niedzieli #1 jest umówiona za 10 dni).
+* **Automatyczny hamulec (Guard `obaSlotyZajete`):** Gdy oba sloty (`2/2`) są zajęte, `CyklTygodniowy` automatycznie przechodzi w stan `BlokadaTrzeciejNiedzieli` i blokuje wejście w kolejne losowanie. W sekundzie zwolnienia dowolnego slotu blokada znika samoczynnie.
 
-## 🚧 Backlog / Kolejne kroki w repozytorium
+### Cztery etapy życia pojedynczego slotu czatu
+1. **`Ustalamy` (dogadywanie terminu):**
+   * Zegar bezczynności: **48 godzin pełnej ciszy** automatycznie zamyka czat.
+   * Twardy limit etapu: **maksymalnie 7 dni** na ustalenie daty spotkania (chroni przed wiecznym pisaniem bez spotkania).
+   * Przycisk **`Zakończ z klasą`**: natychmiastowe, uprzejme zamknięcie wątku i zwolnienie slotu.
+2. **`Umówieni` (zaklepana kawa):**
+   * Po obustronnym zatwierdzeniu daty, godziny i okolicy **oba zegary (48h i 7 dni) zostają zapauzowane**.
+   * Darmowe odwołanie lub przełożenie możliwe jest do **3 godzin przed terminem** (zero kar).
+   * **Weryfikacja przy stoliku:** Obie osoby wpisują na żywo krótki, 4-cyfrowy kod powitania -> przejście do `PoSpotkaniu`.
+   * **Protokół sporu (No-show):** Odblokowuje się 10 minut po czasie spotkania. Zamiast śledzenia po stronie serwera, telefon wykonuje lokalnie **2 sprawdzenia GPS w odstępie 10 minut** w promieniu 150 m od ustalonej okolicy (zabezpieczenie przed oszustwem „przejazd tramwajem obok lokalu”). Potwierdzone wystawienie zamyka sporny czat i nakłada na sprawcę **`Zamrozenie14Dni`** wyłącznie na torze `CyklTygodniowy` — **nie zamyka** ewentualnego drugiego, uczciwie prowadzonego czatu w drugim slocie.
+3. **`PoSpotkaniu` (po kawie):**
+   * Brak presji 48h — naturalne przejście do spotkań w świecie rzeczywistym (często przeniesienie na komunikatory zewnętrzne).
+   * Dostępne akcje: `Nie zaskoczyło` (zwolnienie slotu) lub `Wychodzimy stąd razem`.
+4. **`PrzegladPo14Dniach` (łatka przeciw „Czatom-Zombie”):**
+   * Wyzwalany po **14 dniach kompletnej ciszy** w stanie `PoSpotkaniu`.
+   * Dyskretne pytanie z 3 wyborami: (1) *Wciąż się spotykamy* (reset na kolejne 14 dni + sugestia włączenia pauzy), (2) *Zwalniam miejsce* (ciche zamknięcie bez niezręcznego powiadomienia dla drugiej strony), (3) *To jest to — zamykamy konta razem* (start procedury `+2`).
+   * **Auto-archiwizacja:** Ignorowanie przeglądu przez kolejne **7 dni** (21 dni ciszy łącznie) automatycznie archiwizuje wątek i odblokowuje slot.
 
-- [ ] **Nazwa i licencja:** Wybór finalnej nazwy projektu i licencji Open Source (rekomendowana `AGPL-3.0`, aby nikt nie mógł zamknąć kodu za paywallem).
-- [ ] **Schemat bazy danych (`docs/schema.sql`):** Zaprojektowanie tabel dla użytkowników (`phoneHash`, statusy śluzy), łańcucha zaproszeń, dwóch stanów czatu, spotkań i 30-dniowej hibernacji licznika.
-- [ ] **Silnik dopasowań (`src/matching/`):** Implementacja pełnego harmonogramu (okno check-inu, diagnostyka o 12:00, rzut główny o 19:00, dogrywka w poniedziałek) + symulacja Monte Carlo dla 300 fikcyjnych kont.
-- [ ] **Warstwa Auth (`src/auth/`):** Implementacja przepływu `SMS -> HMAC w RAM -> Redis OTP -> Passkeys (WebAuthn)` oraz przechwytywania zdjęcia przez WebRTC z czyszczeniem EXIF (`sharp`).
-- [ ] **Dokumenty i Copy (`docs/legal/`, `docs/copy.md`):** Szkic regulaminu, polityki prywatności, treści na stronę startową oraz projekt czarno-białych wlepek do poznańskich kawiarni.
-- [ ] **Analiza „efektu bumerangu”:** Decyzja, czy powrót pary po ponad 30 dniach cofa globalny licznik, czy raportujemy osobną statystykę trwałości wyjść po 6 miesiącach.
+## 6. Zamykanie kont, Hibernacja 30 dni i stany końcowe
 
----
+| Stan końcowy / przejściowy | Mechanizm i warunek wejścia | Wpływ na dane i licznik |
+|---|---|---|
+| **`CzekaNaPotwierdzenie7Dni`** | Podwójny uścisk dłoni: pierwsza osoba klika „Wychodzimy razem”, druga ma 7 dni na prywatne potwierdzenie. | Brak potwierdzenia w 7 dni -> konto inicjatora trafia do `KontoUsunieteSolo` (zero nabijania licznika). |
+| **`Hibernacja30Dni`** | Obie strony potwierdziły wspólne wyjście. Konta znikają z puli na 30 dni kwarantanny. | Powrót którejkolwiek osoby przed upływem 30 dni przerywa hibernację i anuluje `+2`. |
+| **`UsunieteLicznikPlus2`** | Minęło pełne 30 dni hibernacji bez powrotu obu stron. | Trwałe skasowanie wszystkich danych pary; Globalny Licznik Utraconych Kont rośnie o **`+2`**. |
+| **`KontoUsunieteSolo`** | Samodzielne usunięcie konta w dowolnym momencie (prawo RODO). | Natychmiastowe, trwałe usunięcie danych i zamknięcie otwartych wątków; licznik bez zmian. |
+| **`BanPermanentny`** | Potwierdzone zgłoszenie poważnego nadużycia (nękanie, spam, oszustwo). | Usunięcie profilu; w bazie pozostaje wyłącznie zablokowany `phoneHash`, by uniemożliwić powrót z tym samym numerem. |
 
-*Dokument roboczy stanowiący pełną bazę koncepcyjną pod dalsze prace projektowe i wdrożeniowe.*
+## 7. Granice MVP (Pilot w Poznaniu)
+
+Aby dowieźć pierwszą działającą wersję bez przeinwestowania czasu, sztywno rozdzielamy zakres prac:
+
+* **Wchodzi do MVP (v1.0):** PWA w przeglądarce, rejestracja kodem zaproszenia + SMS (RAM HMAC) + Passkey, surowe zdjęcie WebRTC + 20s głosówki, Śluza 1:1, cykl weekendowy (check-in, diagnostyka wieku/km, niedzielny rzut, 48h okno), 2 sloty czatu (Ustalamy, Umówieni, 4-cyfrowy kod przy stoliku, PoSpotkaniu, cichy przegląd 14 dni), protokół sporu GPS, 30-dniowa hibernacja i licznik `+2`.
+* **Świadomie wycięte (na v2.0 lub nigdy):** Natywne aplikacje iOS/Android w sklepach, potwierdzanie spotkań przez NFC, zaawansowany czat (wysyłanie zdjęć, GIF-ów, reakcji), obsługa wielu miast przed zweryfikowaniem działania algorytmu w Poznaniu.
+
+## 8. Mapa drogowa projektu
+
+* [x] Definicja założeń etycznych, modelu non-profit i licencji AGPL-3.0
+* [x] Audyt luk bezpieczeństwa, prywatności (RAM HMAC, Passkey, RODO) i psychologii (48h, czat-zombie, brak dogrywki)
+* [x] Interaktywna mapa przepływu (`flow.html`), diagramy Mermaid (`FLOW.md`) oraz weryfikacja stanów w Stately Studio (XState)
+* [ ] Projekt schematu relacyjnej bazy danych (tabele, relacje, indeksy)
+* [ ] Symulacja populacyjna (300 wirtualnych użytkowników w Poznaniu przez 52 niedziele — testy śluzy 1:1 i algorytmu ważonego)
+* [ ] Implementacja backendu (auth SMS/Passkey, silnik niedzielnego rzutu, obsługa stanów czatu)
+* [ ] Implementacja minimalistycznego frontendu PWA i testy pilotażowe w Poznaniu
