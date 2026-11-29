@@ -130,7 +130,7 @@ Koniec z całodobowym swipowaniem. Aplikacja działa w spokojnym, przewidywalnym
 ---
 
 ```mermaid
-flowchart LR
+flowchart TD
 
   subgraph P1["01 Start, Rejestracja i Logowanie"]
     N_START["01.1 Ekran startowy i Manifest - Licznik utraconych kont / pilotaż 300 osób"]
