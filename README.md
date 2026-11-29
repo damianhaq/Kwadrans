@@ -13,7 +13,6 @@ Zero reklam. Zero abonamentów. Zero uzależniającego przesuwania profili. Otwa
 * [Interaktywna mapa wszystkich ścieżek (plik HTML do otwarcia w przeglądarce)](./flow.html)
 * [Licencja AGPL-3.0](./LICENSE)
 
-*(Uwaga: upewnij się, że pliki `FLOW.md` oraz `flow.html` leżą w głównym folderze repozytorium obok `README.md`. Po włączeniu GitHub Pages możesz podmienić link do `flow.html` na pełny adres strony, żeby każdy mógł kliknąć mapę jednym ruchem.)*
 
 ---
 
