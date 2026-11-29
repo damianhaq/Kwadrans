@@ -42,14 +42,14 @@ Ten projekt odwraca te zasady do góry nogami. Jest tworzony hobbystycznie, non-
 | **Nd 19:00** | Niedzielny Rzut | Otwarty algorytm dobiera po 1 mocnej parze. Jeśli dla kogoś zabrakło pary, dostaje priorytet numer jeden na kolejną niedzielę. |
 | **Nd 19:00 – Wt 19:00** | 48 godzin na decyzję | Tajne głosowanie. Oboje klikacie „Tak” — czat otwiera się od razu. W przeciwnym razie para wygasa neutralnie we wtorek. |
 
-## Nasz Manifest Etyczny (6 zasad, których nigdy nie złamiemy)
+## Pomysły
 
-* **Nigdy nie będziemy monetyzować samotności.** Brak paywalli, brak płatnych wyróżnień profilu, brak reklam i brak sprzedaży danych.
-* **Nigdy nie będziemy naciskać na twoje wartości.** Niedzielna diagnostyka może podpowiedzieć zmianę wyłącznie liczb (np. szerszy przedział wieku albo kilometrów). Aplikacja nigdy nie namówi cię do rezygnacji z twardych granic życiowych (np. podejścia do dzieci czy palenia).
-* **Żadnych „drugich lig” i nagród pocieszenia.** Świadomie zrezygnowaliśmy z dogrywek w poniedziałek, żeby nikt nie czuł się jak osoba dobrana z ławki rezerwowych. Każdy ma równe szanse w kolejną niedzielę.
-* **Ochrona godności przy odmowie.** Odrzucenia nie są wysyłane natychmiast po minucie — zbiorcze, neutralne zamknięcie po 48 godzinach oszczędza niepotrzebnych ciosów w samoocenę.
-* **Szanujemy ludzi bez biurowego grafiku.** Okno decyzyjne trwa pełne 48 godzin, żeby osoby na zmianach i dyżurach miały równe szanse.
-* **Prywatność wbudowana w fundamenty.** Nie przechowujemy twojego numeru telefonu, nie śledzimy twojej lokalizacji w tle, a logujesz się bezpiecznie odciskiem palca lub twarzą (Passkey), który nigdy nie opuszcza twojego telefonu.
+* **Zero zarabiania na samotności.** Brak paywalli, brak płatnych wyróżnień profilu, brak reklam i brak sprzedaży danych.
+* **Podpowiedzi tylko w liczbach, nie w wartościach.** Niedzielna diagnostyka może zasugerować korektę wyłącznie przedziału wieku albo promienia kilometrów — nigdy nie namawia do zmiany twardych granic życiowych (np. podejścia do dzieci czy palenia).
+* **Brak „drugiej ligi” i dogrywek.** Świadoma rezygnacja z poniedziałkowego dobierania resztek, żeby nikt nie czuł się jak osoba z ławki rezerwowych. Każdy wchodzi z równą szansą w kolejną niedzielę.
+* **Neutralne zamykanie odmów.** Odrzucenia nie przychodzą po minucie jak zatrzaśnięcie drzwi przed nosem — zbiorcze, neutralne zamknięcie po 48 godzinach oszczędza niepotrzebnych ciosów w samoocenę.
+* **48 godzin dla ludzi poza biurowym grafikiem.** Dwie pełne doby na decyzję dają równe szanse osobom pracującym na długich zmianach i dyżurach.
+* **Prywatność zaszyta w działaniu aplikacji.** Brak przechowywania numeru telefonu, brak śledzenia lokalizacji w tle i logowanie przez Passkey (odcisk palca lub twarz, które nigdy nie opuszczają telefonu).
 
 ## Licencja i otwartość
 
