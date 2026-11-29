@@ -10,11 +10,7 @@ Zero reklam. Zero abonamentów. Zero uzależniającego przesuwania profili. Otwa
 * [Część 1: O co w tym chodzi (dla ludzi)](#część-1-dla-ludzi--o-co-w-tym-chodzi)
 * [Część 2: Specyfikacja techniczna i architektura (dla twórcy i programistów)](#część-2-dokumentacja-techniczna--punkt-odniesienia)
 * [Aktualna logika aplikacji — interaktywny podgląd i symulacja w Stately Studio](https://editor.stately.ai/m/BCC5pLpjRESx6eKEoGMZug)
-* [Graf przepływu w formacie Mermaid (widok bezpośrednio na GitHubie)](./FLOW.md)
-* [Interaktywna mapa wszystkich ścieżek (plik HTML do otwarcia w przeglądarce)](./flow.html)
 * [Licencja AGPL-3.0](./LICENSE)
-
-*(Pod linkiem do Stately Studio można na żywo podejrzeć i przeklikać aktualną logikę całego systemu. Upewnij się też, że pliki `FLOW.md` oraz `flow.html` leżą w głównym folderze repozytorium obok `README.md`.)*
 
 ---
 
